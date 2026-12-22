@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import { getAttributes } from "@/lib/data/attributes";
 import { requireSelfAuditConsent } from "@/lib/data/consent";
 import type { AttrItem } from "@/lib/schemas/attribute";
@@ -19,14 +21,18 @@ function liveView(attrs: AttrItem[]): DashboardView {
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ state?: string }>;
+  searchParams: Promise<{ state?: string; run?: string }>;
 }) {
   await requireSelfAuditConsent();
-  const { state } = await searchParams;
+  const { state, run } = await searchParams;
   const { attrs, live } = await getAttributes();
+  // The audit that was just started. The backend answers only for the caller's own runs.
+  const runId = live ? z.uuid().safeParse(run).data : undefined;
   // ?state= is the demo/E2E harness; live data decides its own state.
   return (
     <Dashboard
+      key={runId ?? "findings"}
+      runId={runId}
       attrs={attrs}
       initialState={live ? liveView(attrs) : normalizeState(state)}
       live={live}

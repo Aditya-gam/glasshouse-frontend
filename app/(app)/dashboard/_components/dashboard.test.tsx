@@ -6,6 +6,8 @@ import { ATTRIBUTES } from "@/lib/fixtures/attributes";
 // Stub the shared shell — its router/theme/account/lens deps are orthogonal to what the
 // dashboard itself renders (the audit results + honest states).
 vi.mock("@/components/app-shell/topbar", () => ({ Topbar: () => null }));
+vi.mock("../actions", () => ({ auditStatusAction: vi.fn(), startAuditAction: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
 
 import { Dashboard } from "./dashboard";
 

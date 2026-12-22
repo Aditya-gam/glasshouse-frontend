@@ -16,6 +16,7 @@ import { LENSES, LENS_COPY } from "@/lib/persona";
 import type { AttrItem } from "@/lib/schemas/attribute";
 import { inferredCount, orderFor, severityFor } from "@/lib/severity";
 
+import { LiveAudit } from "./live-audit";
 import { PageHead } from "./page-head";
 import { useAuditRun } from "./use-audit-run";
 
@@ -28,11 +29,14 @@ export function Dashboard({
   attrs,
   initialState,
   live,
+  runId,
 }: {
   attrs: AttrItem[];
   initialState: DashboardView;
   /** False = demo mode: the findings are samples and the screen says so. */
   live: boolean;
+  /** A real audit to follow before showing the findings. */
+  runId?: string;
 }) {
   const { lens } = useLens();
   const [view, setView] = useState<DashboardView>(initialState);
@@ -46,6 +50,20 @@ export function Dashboard({
   const hasExtreme = ordered.some((a) => severityFor(a, lens) === "extreme");
   const showSafety = view === "loaded" && hasExtreme && !safetyDismissed;
   const lensLabel = LENSES.find((l) => l.key === lens)?.label ?? "Balanced";
+
+  if (runId) {
+    return (
+      <div>
+        <Topbar />
+        <main id="main-content" tabIndex={-1} className="content">
+          <PageHead showCalib={false} sub="Running the attack on your own footprint." />
+          <div className="run-progress-wrap">
+            <LiveAudit runId={runId} />
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   let pageSub: string;
   if (view === "loading") {
