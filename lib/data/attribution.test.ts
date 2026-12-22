@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { http, HttpResponse, type JsonBodyType } from "msw";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { server } from "@/lib/mocks/node";
 
@@ -11,7 +11,7 @@ const { getToken } = vi.hoisted(() => ({
 vi.mock("server-only", () => ({}));
 vi.mock("@clerk/nextjs/server", () => ({ auth: async () => ({ getToken }) }));
 
-import { EVIDENCE, GENERIC_WHY, LOCATION, LOCATION_WHY } from "@/lib/fixtures/attribution";
+import { GENERIC_WHY, LOCATION_WHY } from "@/lib/fixtures/attribution";
 
 import { getAttribution } from "./attribution";
 
@@ -85,9 +85,6 @@ const DISCARDED_WIRE_EVIDENCE = {
   citation: null,
 };
 
-const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-afterEach(() => warn.mockClear());
-
 function serveList(items: JsonBodyType) {
   server.use(http.get(`${BASE}/v1/inferences`, () => HttpResponse.json(items)));
 }
@@ -96,7 +93,7 @@ function serveDetail(detail: JsonBodyType) {
   server.use(http.get(`${BASE}/v1/inferences/${INFERENCE_ID}`, () => HttpResponse.json(detail)));
 }
 
-describe("getAttribution (live-first accessor)", () => {
+describe("getAttribution (live)", () => {
   it("resolves code → id → LIVE detail, threading the inference id to Defend", async () => {
     serveList([WIRE_ITEM]);
     serveDetail(WIRE_DETAIL);
@@ -117,7 +114,6 @@ describe("getAttribution (live-first accessor)", () => {
       neighborhood: "Alfama",
     });
     expect(a.evidence[0]).toMatchObject({ id: "itm_1", kind: "proven", marginal: -34 });
-    expect(warn).not.toHaveBeenCalled();
   });
 
   it("uses the generic persona copy for non-location codes", async () => {
@@ -211,30 +207,6 @@ describe("getAttribution (live-first accessor)", () => {
 
     serveDetail(WIRE_DETAIL); // photo only: null text is normal there
     expect((await getAttribution("location")).contentDiscarded).toBe(false);
-  });
-
-  it.each([
-    ["is unreachable", () => HttpResponse.error()],
-    ["has no such route yet (501)", () => HttpResponse.json({ status: 501 }, { status: 501 })],
-  ])("serves the demo when the backend %s, and logs it", async (_name, respond) => {
-    server.use(http.get(`${BASE}/v1/inferences`, respond));
-    const a = await getAttribution("location");
-    expect(a.live).toBe(false);
-    expect(a.state).toBeUndefined();
-    expect(a.finding).toBe(LOCATION);
-    expect(a.evidence).toBe(EVIDENCE);
-    expect(warn).toHaveBeenCalledOnce();
-    expect((await getAttribution("income")).state).toBe("empty");
-  });
-
-  it.each([
-    ["500", () => HttpResponse.json({ status: 500 }, { status: 500 })],
-    ["401", () => HttpResponse.json({ status: 401 }, { status: 401 })],
-    ["a body that breaks the contract", () => HttpResponse.json([{ nope: true }])],
-  ])("throws to the error boundary on %s: sample data never stands in", async (_name, respond) => {
-    server.use(http.get(`${BASE}/v1/inferences`, respond));
-    await expect(getAttribution("location")).rejects.toThrow();
-    expect(warn).not.toHaveBeenCalled();
   });
 
   it.each([

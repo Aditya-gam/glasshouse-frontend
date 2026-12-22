@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { http, HttpResponse } from "msw";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { server } from "@/lib/mocks/node";
 
@@ -11,16 +11,11 @@ const { getToken } = vi.hoisted(() => ({
 vi.mock("server-only", () => ({}));
 vi.mock("@clerk/nextjs/server", () => ({ auth: async () => ({ getToken }) }));
 
-import { CONNECTED_ACCOUNTS } from "@/lib/fixtures/account";
-
 import { getAccountOverview } from "./account";
 
 const BASE = "http://localhost:8000";
 
-const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-afterEach(() => warn.mockClear());
-
-describe("getAccountOverview (live-first accessor)", () => {
+describe("getAccountOverview (live)", () => {
   it("serves the LIVE account and maps connections to the screen shape", async () => {
     server.use(
       http.get(`${BASE}/v1/account`, () =>
@@ -60,15 +55,5 @@ describe("getAccountOverview (live-first accessor)", () => {
         status: "active",
       },
     ]);
-    expect(warn).not.toHaveBeenCalled();
-  });
-
-  it("falls back to demo fixtures when the backend is unreachable, and logs it", async () => {
-    server.use(http.get(`${BASE}/v1/account`, () => HttpResponse.error()));
-    const overview = await getAccountOverview();
-    expect(overview.live).toBe(false);
-    expect(overview.account.selfAudit.granted).toBe(true); // a user mid-journey
-    expect(overview.connections).toEqual(CONNECTED_ACCOUNTS);
-    expect(warn).toHaveBeenCalledOnce();
   });
 });

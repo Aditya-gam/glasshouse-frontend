@@ -28,7 +28,7 @@ interface OnboardingWizardProps {
   policyVersion: string;
   /** The copy for that version, or null when this build has none (grant not offered). */
   policy: ConsentPolicy | null;
-  /** False = demo (backend absent): the grant stays local and says so. */
+  /** False = demo mode: the grant stays local and says so. */
   live: boolean;
 }
 

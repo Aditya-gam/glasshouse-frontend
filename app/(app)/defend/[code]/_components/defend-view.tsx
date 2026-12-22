@@ -36,7 +36,7 @@ interface DefendViewProps {
   /** The attribute on screen: code (for links) and display label. */
   code: string;
   label: string;
-  /** False = demo fixtures (backend absent). */
+  /** False = demo mode. */
   live: boolean;
   /** Null in the states with no tested edit ("discarded", "empty"). */
   target: DefendTarget | null;

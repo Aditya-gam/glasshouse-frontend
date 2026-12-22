@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { http, HttpResponse, type JsonBodyType } from "msw";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { server } from "@/lib/mocks/node";
 
@@ -10,8 +10,6 @@ const { getToken } = vi.hoisted(() => ({
 
 vi.mock("server-only", () => ({}));
 vi.mock("@clerk/nextjs/server", () => ({ auth: async () => ({ getToken }) }));
-
-import { OPTIONS, TARGET } from "@/lib/fixtures/defend";
 
 import { getDefendSimulation } from "./defend";
 
@@ -45,9 +43,6 @@ const WIRE = [
     ],
   },
 ];
-
-const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-afterEach(() => warn.mockClear());
 
 /** The finding behind INFERENCE_ID, with its text present or deleted. */
 function serveDetail(text: string | null) {
@@ -101,7 +96,7 @@ function serveList(items: JsonBodyType) {
 /** What the backend sends when a finding has no options (also when nothing was ever run). */
 const CANT_BREAK = [{ ...WIRE[0], status: "cant_break", options: [] }];
 
-describe("getDefendSimulation (live-first accessor)", () => {
+describe("getDefendSimulation (live)", () => {
   it("serves the LIVE frontier with the FE taxonomy label and the run's honest status", async () => {
     serveRemediations(WIRE);
     const sim = await getDefendSimulation("location", INFERENCE_ID);
@@ -109,7 +104,6 @@ describe("getDefendSimulation (live-first accessor)", () => {
     expect(sim.label).toBe("Current location"); // "location" → taxonomy label
     expect(sim.target?.before).toBe(0.86);
     expect(sim.options[0]).toMatchObject({ key: "minimal", after: 0.79 });
-    expect(warn).not.toHaveBeenCalled();
   });
 
   it("names the attribute from the inference, not from the URL", async () => {
@@ -167,33 +161,6 @@ describe("getDefendSimulation (live-first accessor)", () => {
     const sim = await getDefendSimulation("location", INFERENCE_ID);
     expect(sim.options[0].edits).toEqual([{ src: "itm_1", date: "", discarded: true }]);
     expect(JSON.stringify(sim)).not.toContain("ferry home");
-  });
-
-  it.each([
-    ["is unreachable", () => HttpResponse.error()],
-    ["has no such route yet (501)", () => HttpResponse.json({ status: 501 }, { status: 501 })],
-  ])("serves the demo when the backend %s, and logs it", async (_name, respond) => {
-    server.use(
-      http.get(`${BASE}/v1/remediations`, respond),
-      http.get(`${BASE}/v1/inferences`, respond),
-    );
-    for (const requested of [INFERENCE_ID, undefined]) {
-      const sim = await getDefendSimulation("location", requested);
-      expect(sim.liveStatus).toBeUndefined();
-      expect(sim.target).toEqual(TARGET);
-      expect(sim.options).toEqual(OPTIONS);
-    }
-    expect(warn).toHaveBeenCalledTimes(2);
-  });
-
-  it.each([
-    ["500", () => HttpResponse.json({ status: 500 }, { status: 500 })],
-    ["403", () => HttpResponse.json({ status: 403 }, { status: 403 })],
-    ["a body that breaks the contract", () => HttpResponse.json([{ nope: true }])],
-  ])("throws to the error boundary on %s: sample data never stands in", async (_name, respond) => {
-    server.use(http.get(`${BASE}/v1/remediations`, respond));
-    await expect(getDefendSimulation("location", INFERENCE_ID)).rejects.toThrow();
-    expect(warn).not.toHaveBeenCalled();
   });
 
   it("throws when a later read drops after the backend has answered", async () => {

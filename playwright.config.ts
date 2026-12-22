@@ -29,5 +29,7 @@ export default defineConfig({
         url: "http://localhost:3000",
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,
+        // The specs run on sample data; only the first-run journey has a backend to talk to.
+        env: { DEMO_MODE: process.env.E2E_FIRST_RUN === "1" ? "" : "1" },
       },
 });

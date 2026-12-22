@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Topbar } from "@/components/app-shell/topbar";
 import { useLens } from "@/components/app-shell/use-lens";
 import { AttributeCard } from "@/components/attribute/attribute-card";
+import { DemoBanner } from "@/components/states/demo-banner";
 import { EmptyState } from "@/components/states/empty-state";
 import { ErrorState } from "@/components/states/error-state";
 import { RunProgress } from "@/components/states/run-progress";
@@ -26,9 +27,12 @@ const STAGES = ["Retrieve", "Infer", "Calibrate"];
 export function Dashboard({
   attrs,
   initialState,
+  live,
 }: {
   attrs: AttrItem[];
   initialState: DashboardView;
+  /** False = demo mode: the findings are samples and the screen says so. */
+  live: boolean;
 }) {
   const { lens } = useLens();
   const [view, setView] = useState<DashboardView>(initialState);
@@ -38,6 +42,7 @@ export function Dashboard({
 
   const ordered = orderFor(attrs, lens);
   const count = inferredCount(attrs);
+  const abstained = attrs.filter((attr) => attr.abstain).length;
   const hasExtreme = ordered.some((a) => severityFor(a, lens) === "extreme");
   const showSafety = view === "loaded" && hasExtreme && !safetyDismissed;
   const lensLabel = LENSES.find((l) => l.key === lens)?.label ?? "Balanced";
@@ -61,7 +66,8 @@ export function Dashboard({
   const runStatus = {
     loaded: (
       <span className="run-status">
-        <span className="run-dot" /> Audit complete <span className="run-time">· 2m ago</span>
+        <span className="run-dot" /> Audit complete
+        {!live && <span className="run-time">· 2m ago</span>}
       </span>
     ),
     loading: (
@@ -71,7 +77,8 @@ export function Dashboard({
     ),
     abstained: (
       <span className="run-status">
-        <span className="run-dot" /> Audit complete <span className="run-time">· 1m ago</span>
+        <span className="run-dot" /> Audit complete
+        {!live && <span className="run-time">· 1m ago</span>}
       </span>
     ),
     empty: (
@@ -90,6 +97,7 @@ export function Dashboard({
     <div>
       <Topbar center={runStatus} />
       <main id="main-content" tabIndex={-1} className="content">
+        {!live && <DemoBanner />}
         {view === "empty" && (
           <EmptyState
             icon="inbox"
@@ -121,7 +129,7 @@ export function Dashboard({
               <div className="page-meta">
                 <b>{count} of 8</b> inferred
                 <span className="meta-mid" />
-                <b>1</b> abstained
+                <b>{abstained}</b> abstained
                 <span className="meta-mid" />
                 severity shown for the <b>{lensLabel}</b> lens
               </div>

@@ -2,7 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 
-import { isBackendAbsent } from "@/lib/dal/backend";
+import { isDemoMode } from "@/lib/dal/backend";
 import { getAttributionDetail, listInferences } from "@/lib/dal/inferences";
 import { getDefendFrontier, type RemediationStatus } from "@/lib/dal/remediations";
 import { ATTRIBUTES } from "@/lib/fixtures/attributes";
@@ -40,51 +40,15 @@ function labelFor(code: string): string {
  * The inference id arrives from the attribution screen (`?inference=`). A missing or malformed
  * one is resolved from the attribute code, the way the attribution screen resolves it.
  *
- * Fixtures only when the backend is absent (501, or nothing listening). A backend that answers
- * with an error throws to the error boundary; one that answers "nothing" gets an honest state.
- * `decoyBackfire` is FE-owned persona copy (ethics-and-tone) and always comes from the fixtures.
+ * Demo mode shows the sample frontier. Otherwise a backend error throws, and a backend that
+ * answers "nothing" gets an honest state. `decoyBackfire` is FE-owned persona copy
+ * (ethics-and-tone) and always comes from the fixtures.
  */
 export async function getDefendSimulation(
   code: string,
   requestedInferenceId?: string,
 ): Promise<DefendSimulation> {
-  let answered = false; // once a backend has answered, a later failure is never "absent"
-  try {
-    let inferenceId = z.uuid().safeParse(requestedInferenceId).data;
-    if (!inferenceId) {
-      inferenceId = (await listInferences()).find((item) => item.code === code)?.id;
-      answered = true;
-    }
-    const frontier = inferenceId ? await getDefendFrontier(inferenceId) : null;
-    answered = true;
-
-    // The inference, not the URL, decides which attribute this is.
-    const attributeCode = frontier?.target.attribute ?? code;
-    const label = labelFor(attributeCode);
-    if (frontier && frontier.options.length > 0) {
-      return {
-        code: attributeCode,
-        label,
-        target: { ...frontier.target, attribute: label },
-        options: frontier.options,
-        decoyBackfire: DECOY_BACKFIRE,
-        liveStatus: frontier.status,
-      };
-    }
-    // No tested edit. The remediation read cannot say why, so ask the finding itself.
-    const detail = inferenceId ? await getAttributionDetail(inferenceId) : null;
-    return {
-      code: attributeCode,
-      label,
-      target: null,
-      options: [],
-      decoyBackfire: DECOY_BACKFIRE,
-      liveStatus: detail?.contentDiscarded ? "discarded" : "empty",
-    };
-  } catch (err) {
-    if (answered || !isBackendAbsent(err)) throw err;
-    const reason = err instanceof Error ? err.message : String(err);
-    console.warn("[data/defend] backend not available yet - serving fixtures:", reason);
+  if (isDemoMode()) {
     // The demo has one finding, so it stands in for whichever code was asked for.
     return {
       code: "location",
@@ -94,4 +58,33 @@ export async function getDefendSimulation(
       decoyBackfire: DECOY_BACKFIRE,
     };
   }
+
+  const inferenceId =
+    z.uuid().safeParse(requestedInferenceId).data ??
+    (await listInferences()).find((item) => item.code === code)?.id;
+  const frontier = inferenceId ? await getDefendFrontier(inferenceId) : null;
+
+  // The inference, not the URL, decides which attribute this is.
+  const attributeCode = frontier?.target.attribute ?? code;
+  const label = labelFor(attributeCode);
+  if (frontier && frontier.options.length > 0) {
+    return {
+      code: attributeCode,
+      label,
+      target: { ...frontier.target, attribute: label },
+      options: frontier.options,
+      decoyBackfire: DECOY_BACKFIRE,
+      liveStatus: frontier.status,
+    };
+  }
+  // No tested edit. The remediation read cannot say why, so ask the finding itself.
+  const detail = inferenceId ? await getAttributionDetail(inferenceId) : null;
+  return {
+    code: attributeCode,
+    label,
+    target: null,
+    options: [],
+    decoyBackfire: DECOY_BACKFIRE,
+    liveStatus: detail?.contentDiscarded ? "discarded" : "empty",
+  };
 }

@@ -38,7 +38,7 @@ interface AttributionViewProps {
   masked?: boolean;
   /** The text behind the evidence was deleted under the user's retention setting. */
   contentDiscarded?: boolean;
-  /** False = demo fixtures (backend absent): answers stay local and say so. */
+  /** False = demo mode: answers stay local and say so. */
   live: boolean;
   /** The live inference id — carried into the Defend handoff (`?inference=`). */
   inferenceId?: string;

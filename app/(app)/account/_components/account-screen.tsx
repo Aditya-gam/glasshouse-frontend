@@ -59,7 +59,7 @@ const PURPOSE_KEYS: Record<ConsentPurpose, ConsentStateKey> = {
 interface AccountScreenProps {
   account: AccountInfo;
   connections: ConnectedAccount[];
-  /** False = demo fixtures (backend absent): mutations stay local and say so. */
+  /** False = demo mode: mutations stay local and say so. */
   live: boolean;
   /** Which backend routes work. Not consulted in the demo, which calls none of them. */
   capabilities: Capabilities;

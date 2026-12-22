@@ -22,6 +22,15 @@ client.setConfig({ baseUrl: BASE_URL });
 /** Backend base URL (server-only; used by the SSE proxy's direct fetch). */
 export const API_BASE_URL = BASE_URL;
 
+/**
+ * Demo mode: every screen shows sample data behind a "Demo data" label and no backend is
+ * called. It is a setting, never inferred from a failure. With it off, a backend that is
+ * down or answers with an error reaches the error page.
+ */
+export function isDemoMode(): boolean {
+  return process.env.DEMO_MODE === "1";
+}
+
 export interface BackendAuth {
   /** Clerk session JWT for `Authorization: Bearer` (preferred). */
   token?: string;
@@ -60,16 +69,6 @@ export class BackendError extends Error {
     this.status = status;
     this.problem = problem;
   }
-}
-
-/**
- * The stub era: the route is a documented 501, or no backend is configured at all
- * (connection refused → status 0). Only these two outcomes may serve demo data. Every
- * other failure means a backend answered with an error, and callers must surface it.
- * The live-flip PR (write-paths §6) replaces this with an explicit demo flag.
- */
-export function isBackendAbsent(error: unknown): boolean {
-  return error instanceof BackendError && (error.status === 501 || error.status === 0);
 }
 
 /** Map a hey-api `{ error, response }` failure into a BackendError. */

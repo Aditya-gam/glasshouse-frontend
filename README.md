@@ -68,8 +68,8 @@ pnpm install
 pnpm dev           # http://localhost:3000
 ```
 
-Copy [`.env.example`](.env.example) to `.env.local` for Clerk auth + the backend URL. Screens render
-on fixtures without a backend, so a running API is only needed to exercise the live-data paths.
+Copy [`.env.example`](.env.example) to `.env.local` for Clerk auth + the backend URL. It sets
+`DEMO_MODE=1`, so screens show sample data and need no backend. Clear it to use a running API.
 
 An interactive **API reference** (Scalar) is served at [`/docs`](https://glasshouse-frontend.vercel.app/docs),
 rendered from the vendored [`openapi/openapi.json`](openapi/openapi.json) — no backend needed.
@@ -138,14 +138,15 @@ production. The repo is **zero-config**: Vercel auto-detects Next.js, picks Node
 
 **Environment variables** (contract in [`.env.example`](.env.example)):
 
-| Variable                                                          | Secret? | Notes                                                                                      |
-| ----------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------ |
-| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`                               | no      | Clerk instance — must **match** the instance the backend verifies JWTs against.            |
-| `CLERK_SECRET_KEY`                                                | **yes** | Clerk secret; server-only.                                                                 |
-| `NEXT_PUBLIC_API_BASE_URL`                                        | no      | Deployed backend URL. Until the backend is deployed, live-data paths fall to 501/fixtures. |
-| `NEXT_PUBLIC_CLERK_SIGN_IN_URL` / `…_SIGN_UP_URL`                 | no      | `/sign-in` · `/sign-up`.                                                                   |
-| `NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL` / `…_SIGN_UP_…` | no      | `/`.                                                                                       |
-| `DEV_USER_ID`                                                     | **yes** | Dev-only `X-Dev-User-Id` fallback; leave **unset** in production (fail-closed).            |
+| Variable                                                          | Secret? | Notes                                                                                   |
+| ----------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`                               | no      | Clerk instance — must **match** the instance the backend verifies JWTs against.         |
+| `CLERK_SECRET_KEY`                                                | **yes** | Clerk secret; server-only.                                                              |
+| `NEXT_PUBLIC_API_BASE_URL`                                        | no      | Deployed backend URL. Not used in demo mode.                                            |
+| `DEMO_MODE`                                                       | no      | `1` shows sample data and calls no backend. Unset: a backend that fails shows an error. |
+| `NEXT_PUBLIC_CLERK_SIGN_IN_URL` / `…_SIGN_UP_URL`                 | no      | `/sign-in` · `/sign-up`.                                                                |
+| `NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL` / `…_SIGN_UP_…` | no      | `/`.                                                                                    |
+| `DEV_USER_ID`                                                     | **yes** | Dev-only `X-Dev-User-Id` fallback; leave **unset** in production (fail-closed).         |
 
 > **Clerk instance:** use the shared **dev** instance for previews now (it must match the backend);
 > migrating to a Clerk **production** instance is a later coordinated change with the backend. Auth is

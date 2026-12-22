@@ -1,24 +1,22 @@
 import "server-only";
 
+import { isDemoMode } from "@/lib/dal/backend";
 import { listInferences } from "@/lib/dal/inferences";
 import { ATTRIBUTES } from "@/lib/fixtures/attributes";
 import { attrItemsSchema, type AttrItem } from "@/lib/schemas/attribute";
 
+export interface AuditedAttributes {
+  attrs: AttrItem[];
+  /** True when `attrs` came from the backend; false = demo mode. */
+  live: boolean;
+}
+
 /**
- * The audited subject's inferred attributes — LIVE from `GET /v1/inferences` (BE M1.7+),
- * behind the accessor so callers (Server Components) stay unchanged.
- *
- * Fallback posture (demo until the backend is publicly deployed): if live data is
- * unavailable — backend down/unreachable, endpoint still 501, or no credential — serve the
- * typed fixtures and log the reason server-side. An EMPTY live result is real data (the
- * user has no runs yet) and passes through to the dashboard's empty state, never fixtures.
+ * The audited subject's inferred attributes (`GET /v1/inferences`), or the sample set in demo
+ * mode. An EMPTY live result is real data (no audit has run yet). A backend error throws:
+ * sample findings must never pass for a user's own.
  */
-export async function getAttributes(): Promise<AttrItem[]> {
-  try {
-    return await listInferences();
-  } catch (err) {
-    const reason = err instanceof Error ? err.message : String(err);
-    console.warn("[data/attributes] live inferences unavailable - serving fixtures:", reason);
-    return attrItemsSchema.parse(ATTRIBUTES);
-  }
+export async function getAttributes(): Promise<AuditedAttributes> {
+  if (isDemoMode()) return { attrs: attrItemsSchema.parse(ATTRIBUTES), live: false };
+  return { attrs: await listInferences(), live: true };
 }

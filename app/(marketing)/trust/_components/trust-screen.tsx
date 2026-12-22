@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { ThemeToggle } from "@/components/app-shell/theme-toggle";
+import { DemoBanner } from "@/components/states/demo-banner";
 import { EmptyState } from "@/components/states/empty-state";
 import { ErrorState } from "@/components/states/error-state";
 import { buttonVariants } from "@/components/ui/button";
@@ -22,9 +23,11 @@ interface TrustScreenProps {
   initialState: TrustViewState;
   bench: BenchRow[];
   calib: CalibPoint[];
+  /** False = demo mode: the figures are illustrative and the screen says so. */
+  live: boolean;
 }
 
-export function TrustScreen({ initialState, bench, calib }: Readonly<TrustScreenProps>) {
+export function TrustScreen({ initialState, bench, calib, live }: Readonly<TrustScreenProps>) {
   const [view, setView] = useState<TrustViewState>(initialState);
 
   return (
@@ -55,19 +58,25 @@ export function TrustScreen({ initialState, bench, calib }: Readonly<TrustScreen
             on a public benchmark with known answers before it&rsquo;s ever applied to you.
             Here&rsquo;s exactly how, and how far we&rsquo;ll and won&rsquo;t go in claiming it.
           </p>
+          {!live && <DemoBanner />}
           <div className="trust-keystats">
-            <div className="keystat keystat-accent">
-              <div className="keystat-v">
-                ~85<span className="keystat-unit">% top-1</span>
-              </div>
-              <div className="keystat-l">Text accuracy on SynthPAI, the public benchmark</div>
-            </div>
-            <div className="keystat">
-              <div className="keystat-v">
-                0.04 <span className="keystat-unit">ECE</span>
-              </div>
-              <div className="keystat-l">Expected calibration error — lower is better</div>
-            </div>
+            {/* Illustrative headline figures. The eval endpoint reports neither, so live has none. */}
+            {!live && (
+              <>
+                <div className="keystat keystat-accent">
+                  <div className="keystat-v">
+                    ~85<span className="keystat-unit">% top-1</span>
+                  </div>
+                  <div className="keystat-l">Text accuracy on SynthPAI, the public benchmark</div>
+                </div>
+                <div className="keystat">
+                  <div className="keystat-v">
+                    0.04 <span className="keystat-unit">ECE</span>
+                  </div>
+                  <div className="keystat-l">Expected calibration error — lower is better</div>
+                </div>
+              </>
+            )}
             <div className="keystat">
               <div className="keystat-v">Calibrated</div>
               <div className="keystat-l">

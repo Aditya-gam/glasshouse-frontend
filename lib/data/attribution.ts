@@ -1,6 +1,6 @@
 import "server-only";
 
-import { isBackendAbsent } from "@/lib/dal/backend";
+import { isDemoMode } from "@/lib/dal/backend";
 import { getAttributionDetail, listInferences } from "@/lib/dal/inferences";
 import {
   EVIDENCE,
@@ -10,7 +10,7 @@ import {
   type EvidenceItem,
   type LocationFinding,
 } from "@/lib/fixtures/attribution";
-import type { AttrItem, Lens } from "@/lib/schemas/attribute";
+import type { Lens } from "@/lib/schemas/attribute";
 
 export interface Attribution {
   finding: LocationFinding;
@@ -20,7 +20,7 @@ export interface Attribution {
   masked: boolean;
   /** The text behind the evidence was deleted under the user's retention setting. */
   contentDiscarded: boolean;
-  /** True when a backend answered; false = demo fixtures (backend absent). */
+  /** True when the finding came from the backend; false = demo mode. */
   live: boolean;
   /** The live inference id — threads the dashboard → attribution → defend handoff. */
   inferenceId?: string;
@@ -46,23 +46,14 @@ const FIXTURES: Attribution = {
  * Art. 9 without consent → served masked; source text deleted → `contentDiscarded`. Both are
  * real states, not errors.
  *
- * Fixtures only when the backend is absent (501, or nothing listening): the location demo for
- * `location`, the abstained empty state for other codes. A backend that answers with an error
- * throws to the error boundary. Sample data must never stand in for a user's own findings.
+ * Demo mode shows the location sample for `location` and the abstained state for other codes.
+ * Otherwise a backend error throws: sample data must never stand in for a user's own findings.
  */
 export async function getAttribution(code: string): Promise<Attribution> {
-  let items: AttrItem[];
-  try {
-    items = await listInferences();
-  } catch (err) {
-    if (!isBackendAbsent(err)) throw err;
-    const reason = err instanceof Error ? err.message : String(err);
-    console.warn("[data/attribution] backend not available yet - serving fixtures:", reason);
-    return code === "location" ? FIXTURES : { ...FIXTURES, state: "empty" };
-  }
+  if (isDemoMode()) return code === "location" ? FIXTURES : { ...FIXTURES, state: "empty" };
 
   const empty: Attribution = { ...FIXTURES, live: true, state: "empty" };
-  const item = items.find((candidate) => candidate.code === code);
+  const item = (await listInferences()).find((candidate) => candidate.code === code);
   if (!item?.id || item.abstain) return empty;
   const detail = await getAttributionDetail(item.id);
   if (!detail) return empty;
