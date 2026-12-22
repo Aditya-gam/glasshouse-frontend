@@ -22,6 +22,7 @@ import {
 import { Icon } from "@/components/ui/icon";
 import { Switch } from "@/components/ui/switch";
 import type { Capabilities } from "@/lib/capabilities";
+import { CONSENT_POLICIES } from "@/lib/consent/policy";
 import type { ConnectedAccount } from "@/lib/fixtures/account";
 import type { AccountInfo, ConsentPurpose, Retention } from "@/lib/schemas/account";
 
@@ -36,7 +37,14 @@ import { SafetySection } from "./safety-section";
 
 import "../account.css";
 
-type AccountDialog = "revoke-self_audit" | "revoke-art9_inference" | "decoy" | "delete" | null;
+type AccountDialog =
+  | "grant-self_audit"
+  | "grant-art9_inference"
+  | "revoke-self_audit"
+  | "revoke-art9_inference"
+  | "decoy"
+  | "delete"
+  | null;
 
 /** The exact phrase the delete confirmation requires (D5: a TYPED confirmation). */
 export const DELETE_PHRASE = "delete my account";
@@ -120,6 +128,8 @@ export function AccountScreen({
   const { signOut } = useClerk();
   const router = useRouter();
   const [account, setAccount] = useState(initial);
+  // The text the user must see before a grant is recorded against this same version.
+  const policy = CONSENT_POLICIES[account.currentPolicyVersion] ?? null;
   const [accounts, setAccounts] = useState<ConnectedAccount[]>(connections);
   const [dialog, setDialog] = useState<AccountDialog>(null);
   const [deleteTyped, setDeleteTyped] = useState("");
@@ -294,8 +304,7 @@ export function AccountScreen({
 
   const toggleConsent = (purpose: Exclude<ConsentPurpose, "decoy">) => {
     const state = purpose === "self_audit" ? account.selfAudit : account.art9;
-    if (state.granted) setDialog(`revoke-${purpose}`);
-    else applyConsent(purpose, true, purpose === "self_audit" ? "Self-audit" : "Article 9");
+    setDialog(state.granted ? `revoke-${purpose}` : `grant-${purpose}`);
   };
 
   const toggleDecoy = () => {
@@ -637,6 +646,58 @@ export function AccountScreen({
           </div>
         </section>
       </main>
+
+      {/* Grant self_audit / art9: the grant records a policy version, so its text comes first */}
+      <Dialog
+        open={dialog === "grant-self_audit" || dialog === "grant-art9_inference"}
+        onOpenChange={(open) => {
+          if (!open && !pending) setDialog(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {dialog === "grant-art9_inference"
+                ? "Grant special-category consent?"
+                : "Grant the self-audit consent?"}
+            </DialogTitle>
+            <DialogDescription>You can revoke it anytime.</DialogDescription>
+          </DialogHeader>
+          {policy ? (
+            <div className="grant-text">
+              {dialog === "grant-art9_inference" ? (
+                <p>{policy.art9.body}</p>
+              ) : (
+                <>
+                  <p>{policy.selfAudit.body}</p>
+                  <p>{policy.kv.data}.</p>
+                  {policy.kv.recipients && <p>{policy.kv.recipients}.</p>}
+                  {policy.kv.retention && <p>{policy.kv.retention}.</p>}
+                </>
+              )}
+            </div>
+          ) : (
+            <p className="unavailable">Consent is unavailable until the app is updated.</p>
+          )}
+          <DialogFooter>
+            <Button variant="secondary" disabled={pending} onClick={() => setDialog(null)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={pending || !policy}
+              onClick={() =>
+                applyConsent(
+                  dialog === "grant-art9_inference" ? "art9_inference" : "self_audit",
+                  true,
+                  dialog === "grant-art9_inference" ? "Article 9" : "Self-audit",
+                )
+              }
+            >
+              {pending ? "Recording…" : "I consent"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Revoke self_audit / art9 */}
       <Dialog

@@ -392,3 +392,16 @@
   outline: 2px solid var(--ring);
   outline-offset: 1px;
 }
+
+/* The policy text shown before a consent is granted. */
+.grant-text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--muted-foreground);
+}
+.grant-text p {
+  margin: 0;
+}

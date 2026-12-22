@@ -137,17 +137,32 @@ describe("AccountScreen (live)", () => {
     expect(screen.getByRole("switch", { name: /Special-category data/ })).toBeChecked();
   });
 
-  it("grants send the shown policy version (WC.1)", async () => {
+  it("shows the policy text before a grant, then sends the version it showed (WC.1)", async () => {
     const user = userEvent.setup();
-    renderScreen({ overrides: { art9: { granted: false } } });
-    await user.click(screen.getByRole("switch", { name: /Special-category data/ }));
+    renderScreen({
+      overrides: { selfAudit: { granted: false }, currentPolicyVersion: "2026-10-12" },
+    });
+    await user.click(screen.getByRole("switch", { name: /Self-audit purpose/ }));
+
+    expect(updateConsentAction).not.toHaveBeenCalled(); // nothing is granted by the switch alone
+    expect(screen.getByText(/An AI model provider receives your content/)).toBeInTheDocument();
+    expect(screen.getByText(/deleted after 180 days/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "I consent" }));
     await waitFor(() =>
       expect(updateConsentAction).toHaveBeenCalledWith({
-        purpose: "art9_inference",
+        purpose: "self_audit",
         grant: true,
-        policyVersion: "2026-10-11",
+        policyVersion: "2026-10-12",
       }),
     );
+  });
+
+  it("offers no grant for a policy version this build has no text for", async () => {
+    const user = userEvent.setup();
+    renderScreen({ overrides: { art9: { granted: false }, currentPolicyVersion: "2099-01-01" } });
+    await user.click(screen.getByRole("switch", { name: /Special-category data/ }));
+    expect(screen.getByRole("button", { name: "I consent" })).toBeDisabled();
   });
 
   it("a committed revoke whose re-read failed still flips the switch (never 'nothing changed')", async () => {
