@@ -13,7 +13,12 @@ import { ErrorState } from "@/components/states/error-state";
 import { RunProgress } from "@/components/states/run-progress";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
-import type { DefendOption, DefendOptionKey, DefendTarget } from "@/lib/fixtures/defend";
+import {
+  NOISE,
+  type DefendOption,
+  type DefendOptionKey,
+  type DefendTarget,
+} from "@/lib/fixtures/defend";
 import type { Lens } from "@/lib/schemas/attribute";
 
 import { CantBreakResult } from "./cant-break";
@@ -21,7 +26,7 @@ import { DecoyDialogs, type DecoyDialog } from "./decoy-dialogs";
 import { DiffItem } from "./diff-item";
 import { FrontierOption } from "./frontier-option";
 import { Hero } from "./hero";
-import { NotProvenResult } from "./not-proven";
+import { DemoNextSteps, NotProvenResult } from "./not-proven";
 import { useDefendRun } from "./use-defend-run";
 
 import "../defend.css";
@@ -41,6 +46,8 @@ interface DefendViewProps {
   /** Null in the states with no tested edit ("discarded", "empty"). */
   target: DefendTarget | null;
   options: DefendOption[];
+  /** 0..100: how reliably the value can be inferred today, when no edit has been tested. */
+  exposure?: number;
   decoyBackfire: Record<Lens, string>;
 }
 
@@ -51,6 +58,7 @@ export function DefendView({
   live,
   target,
   options,
+  exposure,
   decoyBackfire,
 }: DefendViewProps) {
   const { lens } = useLens();
@@ -61,6 +69,14 @@ export function DefendView({
   const run = useDefendRun(view === "loading", () => setView("loaded"));
 
   const opt = options.find((o) => o.key === selectedKey) ?? options.at(0);
+  const subject = label.toLowerCase();
+  // The backend proves a run, not each option: an option counts only if its run was proven and
+  // the adversary no longer recovered the value with it. The demo's samples are all proven.
+  const optProven = !live || (initialState === "loaded" && opt?.recovered === false);
+  // The option that lowered the number most stands for a run in which none was proven.
+  const best = options.length
+    ? options.reduce((lowest, o) => (o.after < lowest.after ? o : lowest))
+    : undefined;
   // Every source item is gone: the measured result stands, but there is nothing left to quote.
   const editsDiscarded =
     opt !== undefined && opt.edits.length > 0 && opt.edits.every((edit) => edit.discarded);
@@ -113,7 +129,7 @@ export function DefendView({
         <div className="defend-head">
           <h1 className="defend-title">Break this inference</h1>
           <p className="defend-sub">
-            Targeting your <b>{label.toLowerCase()}</b>. {runNote}
+            Targeting your <b>{subject}</b>. {runNote}
           </p>
           {!live && <DemoBanner />}
         </div>
@@ -150,17 +166,43 @@ export function DefendView({
           />
         )}
 
-        {view === "unproven" && (
+        {view === "unproven" && !live && (
+          <NotProvenResult subject={subject} result={NOISE} recovered>
+            <DemoNextSteps
+              onStronger={() => {
+                setSelectedKey("stronger");
+                setView("loaded");
+              }}
+              onRemove={() => {
+                setSelectedKey("remove");
+                setView("loaded");
+              }}
+            />
+          </NotProvenResult>
+        )}
+
+        {view === "unproven" && live && target && best && (
           <NotProvenResult
-            onStronger={() => {
-              setSelectedKey("stronger");
-              setView("loaded");
+            subject={subject}
+            result={{
+              before: target.before,
+              beforeLo: target.beforeLo,
+              beforeHi: target.beforeHi,
+              after: best.after,
+              afterLo: best.lo,
+              afterHi: best.hi,
             }}
-            onRemove={() => {
-              setSelectedKey("remove");
-              setView("loaded");
-            }}
-          />
+            recovered={best.recovered}
+          >
+            <Button
+              onClick={() => {
+                setSelectedKey(best.key);
+                setView("loaded");
+              }}
+            >
+              See the tested options <Icon name="arrow-right" size={15} />
+            </Button>
+          </NotProvenResult>
         )}
 
         {view === "nomeaning" && (
@@ -194,6 +236,9 @@ export function DefendView({
             icon="circle-minus"
             title="No tested edit for this inference"
             message="There is no edit or removal with a measured result to show. That is not a safe result: others can still infer this from what you have published."
+            message2={
+              exposure === undefined ? undefined : `Calibrated reliability today: ${exposure}%.`
+            }
             action="Back to the evidence"
             actionHref={`/attribute/${code}`}
           />
@@ -201,7 +246,7 @@ export function DefendView({
 
         {view === "loaded" && opt && target && (
           <>
-            <Hero opt={opt} target={target} />
+            <Hero opt={opt} target={target} subject={subject} proven={optProven} />
 
             <p className="section-label">Privacy ⁄ utility frontier</p>
             <p className="section-hint">
@@ -259,10 +304,12 @@ export function DefendView({
             <div className="nofalse" role="note">
               <Icon name="shield-alert" className="nofalse-ic" size={20} />
               <div className="nofalse-body">
-                <b className="nofalse-lead">No false safety.</b> This is evidence, not proof. One
-                independent adversary could no longer recover your city — a stronger or future model
-                still might, and copies others already saved (screenshots, archives, reposts)
-                can&rsquo;t be recalled. Reducing exposure is not erasing it.
+                <b className="nofalse-lead">No false safety.</b>{" "}
+                {optProven
+                  ? `This is evidence, not proof. One independent adversary could no longer recover your ${subject} — a stronger or future model still might, and copies`
+                  : `This option is not proven to protect your ${subject}. Copies`}{" "}
+                others already saved (screenshots, archives, reposts) can&rsquo;t be recalled.
+                Reducing exposure is not erasing it.
                 {lens === "atrisk" && (
                   <>
                     {" "}

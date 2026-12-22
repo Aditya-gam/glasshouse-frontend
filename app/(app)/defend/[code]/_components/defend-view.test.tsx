@@ -73,13 +73,49 @@ describe("DefendView", () => {
   });
 
   it("empty: says nothing was tested, never that the user is safe, and links back", () => {
-    render(<DefendView {...props} live target={null} options={[]} initialState="empty" />);
+    render(
+      <DefendView {...props} live target={null} options={[]} exposure={87} initialState="empty" />,
+    );
     expect(screen.getByText("No tested edit for this inference")).toBeInTheDocument();
     expect(screen.getByText(/That is not a safe result/)).toBeInTheDocument();
+    expect(screen.getByText("Calibrated reliability today: 87%.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Back to the evidence" })).toHaveAttribute(
       "href",
       "/attribute/location",
     );
+  });
+
+  it("live, not proven: shows the user's own numbers and never claims a win", async () => {
+    const user = userEvent.setup();
+    const target = {
+      attribute: "Occupation",
+      value: "Nurse",
+      before: 0.52,
+      beforeLo: 0.45,
+      beforeHi: 0.6,
+    };
+    const option = { ...OPTIONS[0], after: 0.49, lo: 0.41, hi: 0.57, recovered: true };
+    render(
+      <DefendView
+        {...props}
+        live
+        code="occupation"
+        label="Occupation"
+        target={target}
+        options={[option]}
+        initialState="unproven"
+      />,
+    );
+    expect(screen.getByText("Your occupation is still recoverable.")).toBeInTheDocument();
+    expect(screen.getByText(/\[0\.45–0\.60\]/)).toBeInTheDocument();
+    expect(screen.getByText(/\[0\.41–0\.57\]/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /See the tested options/ }));
+    expect(screen.getByText("still recover your occupation")).toBeInTheDocument();
+    expect(
+      screen.getByText(/This option is not proven to protect your occupation/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/no longer recover|Proven by|Beats run-to-run|your city/)).toBeNull();
   });
 
   it("names the attribute it was given, and labels only sample data as demo data", () => {

@@ -20,7 +20,6 @@ function normalizeState(state: string | undefined): DefendViewState {
 const LIVE_STATE: Record<DefendLiveStatus, DefendViewState> = {
   proven: "loaded",
   within_noise: "unproven",
-  cant_break: "nomeaning",
   discarded: "discarded",
   empty: "empty",
 };

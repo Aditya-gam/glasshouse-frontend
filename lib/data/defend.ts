@@ -4,17 +4,18 @@ import { z } from "zod";
 
 import { isDemoMode } from "@/lib/dal/backend";
 import { getAttributionDetail, listInferences } from "@/lib/dal/inferences";
-import { getDefendFrontier, type RemediationStatus } from "@/lib/dal/remediations";
+import { getDefendFrontier } from "@/lib/dal/remediations";
 import { ATTRIBUTES } from "@/lib/fixtures/attributes";
 import { DECOY_BACKFIRE, OPTIONS, TARGET } from "@/lib/fixtures/defend";
 import type { DefendOption, DefendTarget } from "@/lib/fixtures/defend";
 
 /**
- * The outcome of a LIVE read: the run's own status, or one of two states with no tested
- * edit. "discarded" = the source text was deleted, so no edit can be tested; "empty" = there
- * is simply no tested edit for this finding.
+ * The outcome of a LIVE read. "proven" / "within_noise" have tested options; the other two have
+ * none. "discarded" = the source text was deleted, so no edit can be tested. "empty" = no
+ * tested edit: the backend reports `cant_break` both when a run found no way and when none was
+ * ever run, so the screen may claim neither.
  */
-export type DefendLiveStatus = RemediationStatus | "discarded" | "empty";
+export type DefendLiveStatus = "proven" | "within_noise" | "discarded" | "empty";
 
 export interface DefendSimulation {
   /** The attribute on screen: its code (for links) and its display label. */
@@ -23,6 +24,8 @@ export interface DefendSimulation {
   /** Null when there is no tested edit, so nothing to compare. */
   target: DefendTarget | null;
   options: DefendOption[];
+  /** 0..100: how reliably the value can be inferred today, when no edit has been tested. */
+  exposure?: number;
   decoyBackfire: typeof DECOY_BACKFIRE;
   /** Present only for LIVE data — the honest outcome drives the screen state. */
   liveStatus?: DefendLiveStatus;
@@ -74,7 +77,7 @@ export async function getDefendSimulation(
       target: { ...frontier.target, attribute: label },
       options: frontier.options,
       decoyBackfire: DECOY_BACKFIRE,
-      liveStatus: frontier.status,
+      liveStatus: frontier.status === "proven" ? "proven" : "within_noise",
     };
   }
   // No tested edit. The remediation read cannot say why, so ask the finding itself.
@@ -84,6 +87,7 @@ export async function getDefendSimulation(
     label,
     target: null,
     options: [],
+    ...(detail ? { exposure: detail.finding.reliability } : {}),
     decoyBackfire: DECOY_BACKFIRE,
     liveStatus: detail?.contentDiscarded ? "discarded" : "empty",
   };

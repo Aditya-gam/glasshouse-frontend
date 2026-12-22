@@ -1,14 +1,22 @@
 import { Icon } from "@/components/ui/icon";
-import { NOISE } from "@/lib/fixtures/defend";
+import type { NoiseResult } from "@/lib/fixtures/defend";
 
-/** Before/after interval-overlap chart on a zoomed [0.6, 1.0] domain, so the overlap
- *  (the "drop sits inside run-to-run noise") is legible — and honest. */
-export function IntervalCompare() {
-  const D0 = 0.6;
-  const D1 = 1;
+/** Whether the before and after intervals share any ground. */
+export function intervalsOverlap(result: NoiseResult): boolean {
+  return Math.min(result.afterHi, result.beforeHi) >= Math.max(result.afterLo, result.beforeLo);
+}
+
+/** Before/after interval chart, zoomed to the tenths around the two intervals so that an
+ *  overlap (the "drop" sits inside run-to-run noise) is legible. */
+export function IntervalCompare({ result }: { result: NoiseResult }) {
+  const lowest = Math.min(result.afterLo, result.beforeLo);
+  const highest = Math.max(result.afterHi, result.beforeHi);
+  const D0 = Math.max(0, Math.floor((lowest - 0.05) * 10) / 10);
+  const D1 = Math.min(1, Math.ceil((highest + 0.05) * 10) / 10);
   const x = (v: number) => ((v - D0) / (D1 - D0)) * 100;
-  const oLo = Math.max(NOISE.afterLo, NOISE.beforeLo);
-  const oHi = Math.min(NOISE.afterHi, NOISE.beforeHi);
+  const overlaps = intervalsOverlap(result);
+  const oLo = Math.max(result.afterLo, result.beforeLo);
+  const oHi = Math.min(result.afterHi, result.beforeHi);
 
   return (
     <div className="ivl">
@@ -16,23 +24,25 @@ export function IntervalCompare() {
         <span className="ivl-label">Before</span>
         <span className="ivl-track">
           <span className="ivl-axis" />
-          <span
-            className="ivl-overlap"
-            style={{ left: `${x(oLo)}%`, width: `${x(oHi) - x(oLo)}%` }}
-          />
+          {overlaps && (
+            <span
+              className="ivl-overlap"
+              style={{ left: `${x(oLo)}%`, width: `${x(oHi) - x(oLo)}%` }}
+            />
+          )}
           <span
             className="ivl-band ivl-band--before"
             style={{
-              left: `${x(NOISE.beforeLo)}%`,
-              width: `${x(NOISE.beforeHi) - x(NOISE.beforeLo)}%`,
+              left: `${x(result.beforeLo)}%`,
+              width: `${x(result.beforeHi) - x(result.beforeLo)}%`,
             }}
           />
-          <span className="ivl-point ivl-point--before" style={{ left: `${x(NOISE.before)}%` }} />
+          <span className="ivl-point ivl-point--before" style={{ left: `${x(result.before)}%` }} />
         </span>
         <span className="ivl-vals">
-          {NOISE.before.toFixed(2)}{" "}
+          {result.before.toFixed(2)}{" "}
           <span className="ivl-pt">
-            [{NOISE.beforeLo.toFixed(2)}–{NOISE.beforeHi.toFixed(2)}]
+            [{result.beforeLo.toFixed(2)}–{result.beforeHi.toFixed(2)}]
           </span>
         </span>
       </div>
@@ -40,33 +50,37 @@ export function IntervalCompare() {
         <span className="ivl-label">After</span>
         <span className="ivl-track">
           <span className="ivl-axis" />
-          <span
-            className="ivl-overlap"
-            style={{ left: `${x(oLo)}%`, width: `${x(oHi) - x(oLo)}%` }}
-          />
+          {overlaps && (
+            <span
+              className="ivl-overlap"
+              style={{ left: `${x(oLo)}%`, width: `${x(oHi) - x(oLo)}%` }}
+            />
+          )}
           <span
             className="ivl-band ivl-band--after"
             style={{
-              left: `${x(NOISE.afterLo)}%`,
-              width: `${x(NOISE.afterHi) - x(NOISE.afterLo)}%`,
+              left: `${x(result.afterLo)}%`,
+              width: `${x(result.afterHi) - x(result.afterLo)}%`,
             }}
           />
-          <span className="ivl-point ivl-point--after" style={{ left: `${x(NOISE.after)}%` }} />
+          <span className="ivl-point ivl-point--after" style={{ left: `${x(result.after)}%` }} />
         </span>
         <span className="ivl-vals">
-          {NOISE.after.toFixed(2)}{" "}
+          {result.after.toFixed(2)}{" "}
           <span className="ivl-pt">
-            [{NOISE.afterLo.toFixed(2)}–{NOISE.afterHi.toFixed(2)}]
+            [{result.afterLo.toFixed(2)}–{result.afterHi.toFixed(2)}]
           </span>
         </span>
       </div>
       <div className="ivl-scale">
-        <span>0.60</span>
-        <span>1.00</span>
+        <span>{D0.toFixed(2)}</span>
+        <span>{D1.toFixed(2)}</span>
       </div>
       <div className="ivl-foot">
-        <Icon name="circle-alert" size={14} /> The intervals overlap — the &ldquo;drop&rdquo; sits
-        inside run-to-run noise.
+        <Icon name="circle-alert" size={14} />{" "}
+        {overlaps
+          ? "The intervals overlap — the difference sits inside run-to-run noise."
+          : "The intervals do not overlap — the difference is larger than run-to-run noise."}
       </div>
     </div>
   );

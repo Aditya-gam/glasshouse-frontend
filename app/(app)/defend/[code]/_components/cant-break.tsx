@@ -2,7 +2,8 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { LOADBEARING } from "@/lib/fixtures/defend";
 
-/** Honest "can't break without losing meaning" outcome — the load-bearing detail. */
+/** Honest "can't break without losing meaning" outcome, told on the sample post. DEMO ONLY: the
+ *  backend cannot tell this apart from "never tested", so live data gets the empty state. */
 export function CantBreakResult({
   onRemove,
   onAccept,
