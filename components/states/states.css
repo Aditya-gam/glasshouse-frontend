@@ -110,6 +110,14 @@
   background: color-mix(in oklab, var(--muted) 40%, transparent);
 }
 
+/* A control whose backend route is not built yet: visible, disabled, and explained. */
+.unavailable {
+  margin: 10px 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted-foreground);
+}
+
 /* ---- Content discarded: the finding is kept, the source text is gone (retention) ---- */
 .discarded {
   display: flex;

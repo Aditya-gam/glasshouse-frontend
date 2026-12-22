@@ -70,7 +70,7 @@ export function OnboardingWizard({ policyVersion, policy, live }: OnboardingWiza
       const result = await grantConsents({ policyVersion, art9: consents.art9 });
       if (result.ok) {
         setRecorded({
-          live: result.live,
+          live: true,
           art9Granted: result.art9Granted,
           art9Error: result.art9Error === true,
           // The backend's grant time is the record; the client clock only serves demo mode.

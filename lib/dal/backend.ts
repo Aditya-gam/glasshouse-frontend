@@ -51,6 +51,14 @@ export async function backendAuth(): Promise<BackendAuth> {
   return {};
 }
 
+/** Send a signed-out visitor to sign in; Clerk returns them to the page they asked for. */
+export async function requireSignIn(): Promise<void> {
+  const { token, devUserId } = await backendAuth();
+  if (token || devUserId) return;
+  const { redirectToSignIn } = await auth();
+  redirectToSignIn();
+}
+
 /** Raw HTTP auth headers — for the SSE proxy's direct fetch (SDK calls use `auth`). */
 export function authToHeaders({ token, devUserId }: BackendAuth): Record<string, string> {
   if (token) return { Authorization: `Bearer ${token}` };

@@ -4,7 +4,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { server } from "@/lib/mocks/node";
 
-const { getToken, redirect } = vi.hoisted(() => ({
+const { getToken, redirect, redirectToSignIn } = vi.hoisted(() => ({
+  redirectToSignIn: vi.fn(() => {
+    throw new Error("NEXT_REDIRECT:/sign-in");
+  }),
   getToken: vi.fn<() => Promise<string | null>>(async () => "test-jwt"),
   redirect: vi.fn((url: string) => {
     throw new Error(`NEXT_REDIRECT:${url}`);
@@ -12,7 +15,7 @@ const { getToken, redirect } = vi.hoisted(() => ({
 }));
 
 vi.mock("server-only", () => ({}));
-vi.mock("@clerk/nextjs/server", () => ({ auth: async () => ({ getToken }) }));
+vi.mock("@clerk/nextjs/server", () => ({ auth: async () => ({ getToken, redirectToSignIn }) }));
 vi.mock("next/navigation", () => ({ redirect }));
 
 import { getConsentContext, requireSelfAuditConsent } from "./consent";
@@ -58,5 +61,16 @@ describe("requireSelfAuditConsent (the F1 route gate)", () => {
     server.use(http.get(`${BASE}/v1/account`, () => HttpResponse.json(account(true))));
     await expect(requireSelfAuditConsent()).resolves.toBeUndefined();
     expect(redirect).not.toHaveBeenCalled();
+  });
+});
+
+describe("a signed-out visitor", () => {
+  it.each([
+    ["the consent gate", requireSelfAuditConsent],
+    ["the consent step", getConsentContext],
+  ])("%s sends them to sign in, without calling the backend", async (_name, load) => {
+    getToken.mockResolvedValueOnce(null);
+    // No handler for /v1/account: a call would fail the test with a different error.
+    await expect(load()).rejects.toThrow("NEXT_REDIRECT:/sign-in");
   });
 });

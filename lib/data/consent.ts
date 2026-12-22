@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 
 import { LATEST_POLICY_VERSION } from "@/lib/consent/policy";
 import { getAccount } from "@/lib/dal/account";
-import { isDemoMode } from "@/lib/dal/backend";
+import { isDemoMode, requireSignIn } from "@/lib/dal/backend";
 import type { AccountInfo } from "@/lib/schemas/account";
 
 export interface ConsentContext {
@@ -31,6 +31,7 @@ const DEMO_ACCOUNT: AccountInfo = {
  */
 export async function getConsentContext(): Promise<ConsentContext> {
   if (isDemoMode()) return { account: DEMO_ACCOUNT, live: false };
+  await requireSignIn();
   return { account: await getAccount(), live: true };
 }
 
@@ -43,6 +44,7 @@ export async function getConsentContext(): Promise<ConsentContext> {
  */
 export async function requireSelfAuditConsent(): Promise<void> {
   if (isDemoMode()) return;
+  await requireSignIn();
   const { selfAudit } = await getAccount();
   if (!selfAudit.granted) redirect("/onboarding");
 }

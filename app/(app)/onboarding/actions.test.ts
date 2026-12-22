@@ -42,7 +42,6 @@ describe("grantConsents (server action)", () => {
     expect(purposes).toEqual(["self_audit"]);
     expect(result).toEqual({
       ok: true,
-      live: true,
       grantedAt: "2026-10-11T09:00:00Z",
       art9Granted: true, // from the RETURNED account (a standing grant), not the request
     });
@@ -60,7 +59,7 @@ describe("grantConsents (server action)", () => {
     const result = await grantConsents({ policyVersion: VERSION, art9: true });
 
     expect(purposes).toEqual(["self_audit", "art9_inference"]);
-    expect(result).toMatchObject({ ok: true, live: true });
+    expect(result).toMatchObject({ ok: true });
   });
 
   it("maps the WC.1 409 to stale_policy", async () => {
@@ -75,19 +74,15 @@ describe("grantConsents (server action)", () => {
     });
   });
 
-  it("treats ONLY a documented 501 as the demo acknowledgement (live: false)", async () => {
+  it("a 501 is an error: consent is never acknowledged without being recorded", async () => {
     server.use(
       http.post(`${BASE}/v1/account/consents`, () =>
-        HttpResponse.json(
-          { type: "about:blank", title: "Not implemented", status: 501 },
-          { status: 501 },
-        ),
+        HttpResponse.json({ status: 501 }, { status: 501 }),
       ),
     );
     await expect(grantConsents({ policyVersion: VERSION, art9: true })).resolves.toEqual({
-      ok: true,
-      live: false,
-      art9Granted: true,
+      ok: false,
+      code: "error",
     });
   });
 
@@ -121,7 +116,6 @@ describe("grantConsents (server action)", () => {
     );
     await expect(grantConsents({ policyVersion: VERSION, art9: true })).resolves.toEqual({
       ok: true,
-      live: true,
       grantedAt: "2026-10-11T09:00:00Z",
       art9Granted: false,
       art9Error: true,

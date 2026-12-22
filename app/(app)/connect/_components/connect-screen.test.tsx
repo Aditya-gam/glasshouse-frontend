@@ -92,17 +92,24 @@ describe("ConnectScreen — live upload path", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("501 (stub era): falls back to the demo simulation, never a fake live import", async () => {
+  it("501: says uploading is not available, and never shows sample counts", async () => {
     fetchMock.mockResolvedValueOnce(new Response("not implemented", { status: 501 }));
     const user = userEvent.setup();
     renderScreen();
     await uploadFile(user);
+    expect(await screen.findByText("Uploading is not available yet")).toBeInTheDocument();
+    expect(screen.queryByText(/What we imported/)).not.toBeInTheDocument();
+  });
 
-    // The fixture sim runs and lands in the imported summary with fixture counts.
-    await waitFor(() => expect(screen.getByText(/What we imported/)).toBeInTheDocument(), {
-      timeout: 5000,
-    });
-    expect(ingestionStatusAction).not.toHaveBeenCalled();
+  it("live, before the routes exist: nothing can be connected or uploaded", async () => {
+    render(<ConnectScreen live uploadAvailable={false} />);
+    expect(screen.getByText("Uploading an export is not available yet.")).toBeInTheDocument();
+    for (const button of screen.getAllByRole("button", { name: /^Connect$/ })) {
+      expect(button).toBeDisabled();
+    }
+    await uploadFile(userEvent.setup());
+    expect(extractAnyExport).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("cancel during upload actually cancels — nothing resurrects afterwards", async () => {
@@ -252,7 +259,7 @@ describe("ConnectScreen — demo mode (no backend)", () => {
 describe("ConnectScreen — fixture simulations stay honest", () => {
   it("an OAuth sim completion is labeled demo (connectors land in M6)", async () => {
     const user = userEvent.setup();
-    renderScreen();
+    renderScreen(false);
     const reddit = screen.getAllByRole("button", { name: /^Connect$/ })[0];
     await user.click(reddit);
     await waitFor(() => expect(screen.getByText(/What we imported/)).toBeInTheDocument(), {

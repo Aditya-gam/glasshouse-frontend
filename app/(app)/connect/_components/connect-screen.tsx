@@ -63,8 +63,10 @@ function demoSourceFor(platform: ExportPlatform): Source {
 }
 
 interface ConnectScreenProps {
-  /** False = no backend (demo): uploads simulate honestly; extraction still runs. */
+  /** False = demo mode: uploads simulate honestly; extraction still runs. */
   live?: boolean;
+  /** Whether the backend accepts uploads yet. Not consulted in the demo, which sends none. */
+  uploadAvailable?: boolean;
   /** Ingestion poll interval / cap; overridden only by tests. */
   ingestPollMs?: number;
   ingestMaxPolls?: number;
@@ -72,6 +74,7 @@ interface ConnectScreenProps {
 
 export function ConnectScreen({
   live = false,
+  uploadAvailable = true,
   ingestPollMs = INGEST_POLL_MS,
   ingestMaxPolls = INGEST_POLL_MAX,
 }: ConnectScreenProps) {
@@ -203,7 +206,7 @@ export function ConnectScreen({
 
   /** The real path (D3): extract the allow-listed members in-browser, upload only those. */
   async function handleFile(file: File) {
-    if (busy) return;
+    if (uploadDisabled) return;
     const seq = ++uploadSeq.current;
     setUpload({ kind: "extracting" });
     const outcome = await extractAnyExport(file);
@@ -249,10 +252,11 @@ export function ConnectScreen({
     if (seq !== uploadSeq.current) return; // cancelled while uploading
 
     if (response.status === 501) {
-      // Stub era only (route not implemented, pre-W2): simulate, honestly labeled.
-      // DELETED at the W2 live flip — a configured backend is then strict (plan §6).
-      setUpload(null);
-      startSim({ ...demoSourceFor(outcome.platform), id: `demo-${crypto.randomUUID()}` });
+      setUpload({
+        kind: "error",
+        title: "Uploading is not available yet",
+        message: "Nothing was imported.",
+      });
       return;
     }
     if (response.status === 202) {
@@ -283,8 +287,12 @@ export function ConnectScreen({
     });
   }
 
+  // The account connectors, Takeout and photos exist only as demo simulations so far.
+  const canUpload = !live || uploadAvailable;
+  const uploadDisabled = busy || !canUpload;
+
   function openFilePicker() {
-    if (!busy) fileInputRef.current?.click();
+    if (!uploadDisabled) fileInputRef.current?.click();
   }
 
   const keptTotal = sources.reduce((a, s) => a + s.kept, 0);
@@ -332,11 +340,12 @@ export function ConnectScreen({
               key={src.id}
               src={src}
               imported={importedIds.has(src.id)}
-              busy={busy}
+              busy={busy || live}
               onConnect={startSim}
             />
           ))}
         </div>
+        {live && <p className="unavailable">Connecting an account is not available yet.</p>}
         <div className="x-note">
           <Icon name="info" size={16} />
           <span>
@@ -346,6 +355,11 @@ export function ConnectScreen({
         </div>
 
         <p className="connect-section-label">Or upload an export</p>
+        {!canUpload && (
+          <p className="unavailable" id="upload-unavailable">
+            Uploading an export is not available yet.
+          </p>
+        )}
         <input
           ref={fileInputRef}
           type="file"
@@ -363,8 +377,9 @@ export function ConnectScreen({
           className="dropzone"
           role="button"
           tabIndex={0}
-          aria-disabled={busy}
-          data-disabled={busy || undefined}
+          aria-disabled={uploadDisabled}
+          aria-describedby={canUpload ? undefined : "upload-unavailable"}
+          data-disabled={uploadDisabled || undefined}
           onClick={openFilePicker}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") {
@@ -376,7 +391,7 @@ export function ConnectScreen({
           onDrop={(e) => {
             e.preventDefault();
             const file = e.dataTransfer.files?.[0];
-            if (file && !busy) void handleFile(file);
+            if (file) void handleFile(file);
           }}
           aria-label="Upload an export file"
         >
@@ -399,7 +414,7 @@ export function ConnectScreen({
                 key={src.id}
                 type="button"
                 className="fmt-chip"
-                disabled={busy || (!real && importedIds.has(src.id))}
+                disabled={real ? uploadDisabled : busy || live || importedIds.has(src.id)}
                 onClick={() => (real ? openFilePicker() : startSim(src))}
               >
                 <Icon name={importedIds.has(src.id) ? "check" : src.icon} size={15} /> {src.name}

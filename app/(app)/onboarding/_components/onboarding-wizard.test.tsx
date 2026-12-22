@@ -12,7 +12,6 @@ const { push, refresh, grantConsents } = vi.hoisted(() => ({
   refresh: vi.fn(),
   grantConsents: vi.fn<(input: unknown) => Promise<GrantConsentsResult>>(async () => ({
     ok: true,
-    live: false,
     art9Granted: false,
   })),
 }));
@@ -82,7 +81,6 @@ describe("OnboardingWizard", () => {
   it("live grant: shows 'Consent recorded' with the backend's grant time", async () => {
     grantConsents.mockResolvedValueOnce({
       ok: true,
-      live: true,
       grantedAt: "2026-10-11T17:30:00Z",
       art9Granted: true,
     });
@@ -109,7 +107,7 @@ describe("OnboardingWizard", () => {
 
   it("renders the receipt from what was RECORDED, not from the checkboxes", async () => {
     // Recant case: box unchecked, but the backend still holds a standing Art. 9 grant.
-    grantConsents.mockResolvedValueOnce({ ok: true, live: true, art9Granted: true });
+    grantConsents.mockResolvedValueOnce({ ok: true, art9Granted: true });
     const user = userEvent.setup();
     renderWizard();
     await toConsentStep(user);
@@ -124,7 +122,6 @@ describe("OnboardingWizard", () => {
   it("reports a failed optional Art. 9 grant instead of faking it", async () => {
     grantConsents.mockResolvedValueOnce({
       ok: true,
-      live: true,
       grantedAt: "2026-10-11T17:30:00Z",
       art9Granted: false,
       art9Error: true,
@@ -170,8 +167,8 @@ describe("OnboardingWizard", () => {
     expect(screen.getByRole("button", { name: /Back/ })).toBeDisabled();
     expect(grantConsents).toHaveBeenCalledTimes(1);
 
-    resolve({ ok: true, live: false, art9Granted: false });
-    expect(await screen.findByText("Consent acknowledged — demo")).toBeInTheDocument();
+    resolve({ ok: true, art9Granted: false });
+    expect(await screen.findByText("Consent recorded")).toBeInTheDocument();
   });
 
   it("failure: says consent was NOT recorded and does not advance", async () => {

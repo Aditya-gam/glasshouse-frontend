@@ -40,7 +40,7 @@ describe("Verify", () => {
     await user.click(denyButton()); // ignored while a save is in flight
     expect(confirmInferenceAction).toHaveBeenCalledOnce();
 
-    finish({ ok: true, live: true, confirmed: true });
+    finish({ ok: true, confirmed: true });
     expect(await screen.findByText("Recorded as right.")).toBeInTheDocument();
     expect(confirmButton()).toHaveAttribute("aria-pressed", "true");
     expect(denyButton()).toHaveAttribute("aria-pressed", "false");
@@ -48,7 +48,7 @@ describe("Verify", () => {
 
   it("shows the answer already on record and lets it be changed", async () => {
     const user = userEvent.setup();
-    confirmInferenceAction.mockResolvedValue({ ok: true, live: true, confirmed: false });
+    confirmInferenceAction.mockResolvedValue({ ok: true, confirmed: false });
     render(<Verify target={TARGET} recorded />);
     expect(screen.getByText("Recorded as right.")).toBeInTheDocument();
 
@@ -72,7 +72,7 @@ describe("Verify", () => {
     ).toBeInTheDocument();
     expect(denyButton()).toHaveAttribute("aria-pressed", "false");
 
-    confirmInferenceAction.mockResolvedValueOnce({ ok: true, live: true, confirmed: false });
+    confirmInferenceAction.mockResolvedValueOnce({ ok: true, confirmed: false });
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(await screen.findByText(/Recorded as not right\./)).toBeInTheDocument();
@@ -101,16 +101,6 @@ describe("Verify", () => {
     await user.click(confirmButton());
     expect(
       await screen.findByText("We could not confirm that your answer was saved."),
-    ).toBeInTheDocument();
-  });
-
-  it("says nothing was stored when the endpoint is not live yet", async () => {
-    const user = userEvent.setup();
-    confirmInferenceAction.mockResolvedValue({ ok: true, live: false, confirmed: true });
-    render(<Verify target={TARGET} />);
-    await user.click(confirmButton());
-    expect(
-      await screen.findByText("Recorded as right (demo — nothing stored)."),
     ).toBeInTheDocument();
   });
 

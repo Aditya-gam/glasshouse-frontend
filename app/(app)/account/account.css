@@ -392,11 +392,3 @@
   outline: 2px solid var(--ring);
   outline-offset: 1px;
 }
-
-/* A control whose backend route is not built yet: visible, disabled, and explained. */
-.unavailable {
-  margin: 10px 0;
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--muted-foreground);
-}

@@ -41,7 +41,6 @@ describe("confirmInferenceAction", () => {
     );
     await expect(confirmInferenceAction(INPUT)).resolves.toEqual({
       ok: true,
-      live: true,
       confirmed: false,
     });
     expect(seen).toEqual({
@@ -51,17 +50,8 @@ describe("confirmInferenceAction", () => {
     expect(refresh).toHaveBeenCalledOnce();
   });
 
-  it("acknowledges without storing only on a documented 501", async () => {
-    server.use(http.post(URL, () => HttpResponse.json({ status: 501 }, { status: 501 })));
-    await expect(confirmInferenceAction(INPUT)).resolves.toEqual({
-      ok: true,
-      live: false,
-      confirmed: false,
-    });
-    expect(refresh).not.toHaveBeenCalled();
-  });
-
   it.each([
+    ["501", () => HttpResponse.json({ status: 501 }, { status: 501 })],
     ["500", () => HttpResponse.json({ status: 500 }, { status: 500 })],
     ["404 (not the caller's inference)", () => HttpResponse.json({ status: 404 }, { status: 404 })],
     ["network failure", () => HttpResponse.error()],

@@ -14,20 +14,12 @@ interface VerifyProps {
   recorded?: boolean | null;
 }
 
-interface SavedAnswer {
-  confirmed: boolean;
-  /** False when nothing was stored (demo, or an endpoint that is not live yet). */
-  stored: boolean;
-}
-
-async function save(
-  target: VerifyProps["target"],
-  confirmed: boolean,
-): Promise<SavedAnswer | null> {
-  if (!target) return { confirmed, stored: false };
+/** The stored answer, or null when the save could not be confirmed. */
+async function save(target: VerifyProps["target"], confirmed: boolean): Promise<boolean | null> {
+  if (!target) return confirmed;
   try {
     const result = await confirmInferenceAction({ ...target, confirmed });
-    return result.ok ? { confirmed: result.confirmed, stored: result.live } : null;
+    return result.ok ? result.confirmed : null;
   } catch {
     return null; // The action itself was unreachable (offline, or a new deployment).
   }
@@ -39,22 +31,23 @@ async function save(
  * the other button changes it.
  */
 export function Verify({ target, recorded = null }: VerifyProps) {
-  const [saved, setSaved] = useState<SavedAnswer | null>(null);
-  /** The answer whose save failed or went unconfirmed (a lost response may still have been
-   *  stored, so the message must not claim either way). Kept while a retry runs so the button keeps focus. */
+  /** The answer saved since the page loaded. */
+  const [saved, setSaved] = useState<boolean | null>(null);
+  /** The answer whose save could not be confirmed. A lost response may still have been stored,
+   *  so the message claims neither. Kept while a retry runs, so the button keeps focus. */
   const [failed, setFailed] = useState<boolean | null>(null);
   const [pending, startTransition] = useTransition();
   const confirmRef = useRef<HTMLButtonElement>(null);
   const denyRef = useRef<HTMLButtonElement>(null);
 
-  const answer = saved?.confirmed ?? recorded;
-  const demoNote = saved?.stored === false ? " (demo — nothing stored)" : "";
+  const answer = saved ?? recorded;
+  const demoNote = target ? "" : " (demo — nothing stored)";
 
   const submit = (confirmed: boolean, isRetry = false) => {
     if (pending || (failed === null && confirmed === answer)) return;
     startTransition(async () => {
       const result = await save(target, confirmed);
-      if (!result) {
+      if (result === null) {
         setFailed(confirmed);
         return;
       }

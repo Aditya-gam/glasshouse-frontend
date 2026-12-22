@@ -4,13 +4,13 @@ import { z } from "zod";
 
 import { CONSENT_POLICIES } from "@/lib/consent/policy";
 import { grantConsent } from "@/lib/dal/account";
-import { BackendError } from "@/lib/dal/backend";
 
 /**
  * Server Action for the consent step (F1). Client input is untrusted and validated
  * here; authentication happens inside the DAL on every call (never assumed from the
  * page). `self_audit` is the required purpose; `art9_inference` is granted only when
- * the user made that separate, optional choice.
+ * the user made that separate, optional choice. Demo mode never calls this, so `ok: true`
+ * always means the backend recorded the grant.
  */
 
 const grantInputSchema = z.object({
@@ -21,9 +21,7 @@ const grantInputSchema = z.object({
 export type GrantConsentsResult =
   | {
       ok: true;
-      /** False = the stub-era demo acknowledgement (route 501) — nothing was stored. */
-      live: boolean;
-      /** The backend-recorded grant time (live only). */
+      /** The backend-recorded grant time. */
       grantedAt?: string;
       /** Whether Art. 9 consent is RECORDED (from the returned account, not the request). */
       art9Granted: boolean;
@@ -33,14 +31,6 @@ export type GrantConsentsResult =
   /** The shown policy text is no longer current — re-read and re-ask (WC.1 409). */
   | { ok: false; code: "stale_policy" }
   | { ok: false; code: "error" };
-
-/**
- * Only a documented 501 (route not implemented yet — pre-W1) is the demo path.
- * A network failure against a live backend must NEVER be reported as recorded.
- */
-function isStubEra(error: unknown): boolean {
-  return error instanceof BackendError && error.status === 501;
-}
 
 export async function grantConsents(input: unknown): Promise<GrantConsentsResult> {
   const parsed = grantInputSchema.safeParse(input);
@@ -55,8 +45,7 @@ export async function grantConsents(input: unknown): Promise<GrantConsentsResult
     const selfAudit = await grantConsent("self_audit", policyVersion);
     if (selfAudit === "stale_policy") return { ok: false, code: "stale_policy" };
     account = selfAudit;
-  } catch (error) {
-    if (isStubEra(error)) return { ok: true, live: false, art9Granted: art9 };
+  } catch {
     return { ok: false, code: "error" };
   }
 
@@ -70,7 +59,6 @@ export async function grantConsents(input: unknown): Promise<GrantConsentsResult
       // The required grant stands; the optional one failed — report it, never fake it.
       return {
         ok: true,
-        live: true,
         grantedAt: account.selfAudit.grantedAt,
         art9Granted: account.art9.granted,
         art9Error: true,
@@ -80,7 +68,6 @@ export async function grantConsents(input: unknown): Promise<GrantConsentsResult
 
   return {
     ok: true,
-    live: true,
     grantedAt: account.selfAudit.grantedAt,
     art9Granted: account.art9.granted,
   };

@@ -3,18 +3,16 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 
-import { BackendError } from "@/lib/dal/backend";
 import { confirmCandidate } from "@/lib/dal/inferences";
 
 /**
  * Server Action for confirm/deny (F4). Client input is untrusted and validated here; the
- * DAL authenticates, and the backend decides whether the inference is the caller's. As in
- * F1-F3, only a documented 501 is acknowledged without storing (`live: false`): any other
- * failure is a failure.
+ * DAL authenticates, and the backend decides whether the inference is the caller's. Demo mode
+ * never calls this, so `ok: true` always means the answer is stored.
  */
 
 export type ConfirmInferenceResult =
-  { ok: true; live: boolean; confirmed: boolean } | { ok: false; code: "error" };
+  { ok: true; confirmed: boolean } | { ok: false; code: "error" };
 
 const confirmInputSchema = z.object({
   inferenceId: z.uuid(),
@@ -30,13 +28,10 @@ export async function confirmInferenceAction(input: unknown): Promise<ConfirmInf
   let stored: boolean;
   try {
     stored = await confirmCandidate(inferenceId, candidateId, confirmed);
-  } catch (error) {
-    if (error instanceof BackendError && error.status === 501) {
-      return { ok: true, live: false, confirmed };
-    }
+  } catch {
     return { ok: false, code: "error" };
   }
   // Back/forward navigation reuses the cached page, which still holds the previous answer.
   refresh();
-  return { ok: true, live: true, confirmed: stored };
+  return { ok: true, confirmed: stored };
 }
