@@ -126,7 +126,7 @@ test.describe.serial("first run", () => {
 
   step(
     "5. audit",
-    "Needs the attack worker, LiteLLM pointed at the mock model server, and 'Run my audit' wired to POST /v1/runs (F5; it plays the demo reveal today).",
+    "Needs the attack worker, and LiteLLM pointed at the mock model server.",
     async () => {
       const started = page.waitForRequest(
         (request) => request.method() === "POST" && new URL(request.url()).origin === origin(page),

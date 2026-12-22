@@ -140,6 +140,11 @@ production. The repo is **zero-config**: Vercel auto-detects Next.js, picks Node
 imported content is deleted after 180 days. The backend's deletion job (W4) must be running first.
 Until then, deploy with `DEMO_MODE=1`.
 
+**Upload size:** uploads pass through this app, and Vercel refuses request bodies over
+[4.5 MB](https://vercel.com/docs/functions/limitations#request-body-size) by default. The backend
+accepts 50 MB. Until uploads take another route, an export whose extracted files are larger than
+Vercel's limit is refused as too large.
+
 **Environment variables** (contract in [`.env.example`](.env.example)):
 
 | Variable                                                          | Secret? | Notes                                                                                   |

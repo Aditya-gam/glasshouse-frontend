@@ -1,9 +1,12 @@
 # First-run journey: how to switch it on
 
 `e2e/first-run.spec.ts` follows one new person through sign-up, consent, upload, ingestion, audit and
-dashboard. It is written but skipped, because every step needs a live backend. This page lists what
-has to exist first. It was written on 2026-12-22 from the backend at `363f06a`; nothing here has been
-run against a live stack yet.
+dashboard. It is written but skipped, because every step needs a live backend.
+
+On 2026-12-22 the same steps, plus export and deletion, were walked through once against the backend
+at `f6d7b18` with its worker, object storage and the mock model server. That run had no real Clerk
+and no LiteLLM, and it replaced three pieces the worker downloads on first use: the embedding model,
+the personal-data detector and the token counter. The spec itself has not been run live yet.
 
 ## What is ready now
 
@@ -17,19 +20,10 @@ run against a live stack yet.
 The mock was checked against the backend's own gateway client, normalizer and three-run consensus.
 It has not been run behind LiteLLM.
 
-## Code that must land first
+## Code it needs
 
-| Step         | Needs                                                                                        |
-| ------------ | -------------------------------------------------------------------------------------------- |
-| 1. Sign up   | Nothing new                                                                                  |
-| 2. Consent   | W1: consent endpoints                                                                        |
-| 3. Upload    | W0 and W2: object storage and `POST /v1/imports`                                             |
-| 4. Ingestion | W2: the ingestion worker                                                                     |
-| 5. Audit     | **F5 in this repo:** "Run my audit" must start a real run. It plays the demo animation today |
-| 6. Dashboard | F5: the dashboard must read the finished run                                                 |
-
-For step 5, `createAttackRun` in `lib/dal/runs.ts` starts a run for one attribute and nothing calls it
-yet.
+This repo has all of it. The backend needs W0 to W3 and W5, which are together on its
+`integration/write-paths` branch.
 
 ## Clerk
 
@@ -49,7 +43,7 @@ Use the development instance, never production: test emails and testing tokens w
 
 There is no fixed test user. Each run signs up a new address, which is the point of a first-run test.
 Development instances are limited to 100 users by default, so delete old `first-run+clerk_test_…`
-users from time to time. Once erasure (W3) works, the journey could end by deleting its own account.
+users from time to time.
 
 ## Services
 
@@ -71,6 +65,8 @@ users from time to time. Once erasure (W3) works, the journey could end by delet
    ```bash
    uv run arq app.workers.queue.WorkerSettings
    ```
+
+   The worker downloads its models the first time it needs them, so its first run needs internet access.
 
    `LITELLM_BASE_URL` must be `http://localhost:4000`, and `ATTACK_N_RUNS` must stay at 3 to match the
    rows below.
