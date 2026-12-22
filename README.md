@@ -136,6 +136,10 @@ production. The repo is **zero-config**: Vercel auto-detects Next.js, picks Node
 2. Add the environment variables below for **Production** and **Preview**.
 3. Deploy. PRs then build preview URLs automatically.
 
+**Before connecting a deployment to a real backend:** the consent text `2026-10-12` promises that
+imported content is deleted after 180 days. The backend's deletion job (W4) must be running first.
+Until then, deploy with `DEMO_MODE=1`.
+
 **Environment variables** (contract in [`.env.example`](.env.example)):
 
 | Variable                                                          | Secret? | Notes                                                                                   |

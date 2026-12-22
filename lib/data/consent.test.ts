@@ -18,6 +18,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@clerk/nextjs/server", () => ({ auth: async () => ({ getToken, redirectToSignIn }) }));
 vi.mock("next/navigation", () => ({ redirect }));
 
+import { getAccountOverview } from "./account";
 import { getConsentContext, requireSelfAuditConsent } from "./consent";
 
 const BASE = "http://localhost:8000";
@@ -64,10 +65,26 @@ describe("requireSelfAuditConsent (the F1 route gate)", () => {
   });
 });
 
+describe("a signed-in user without self_audit consent", () => {
+  it("can open Account, and is still refused by the dashboard", async () => {
+    server.use(http.get(`${BASE}/v1/account`, () => HttpResponse.json(account(false))));
+
+    const { default: AccountPage } = await import("@/app/(app)/account/page");
+    await expect(AccountPage()).resolves.toBeDefined();
+    expect(redirect).not.toHaveBeenCalled();
+
+    const { default: DashboardPage } = await import("@/app/(app)/dashboard/page");
+    await expect(DashboardPage({ searchParams: Promise.resolve({}) })).rejects.toThrow(
+      "NEXT_REDIRECT:/onboarding",
+    );
+  });
+});
+
 describe("a signed-out visitor", () => {
   it.each([
     ["the consent gate", requireSelfAuditConsent],
     ["the consent step", getConsentContext],
+    ["Account", getAccountOverview],
   ])("%s sends them to sign in, without calling the backend", async (_name, load) => {
     getToken.mockResolvedValueOnce(null);
     // No handler for /v1/account: a call would fail the test with a different error.

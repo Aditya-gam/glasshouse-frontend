@@ -92,5 +92,11 @@ export const CONSENT_POLICIES: Record<string, ConsentPolicy> = {
   "2026-10-12": POLICY_2026_10_12,
 };
 
-/** The newest version this build ships text for. The backend must be configured with it. */
+/**
+ * The newest version this build ships text for. The backend must be configured with it.
+ *
+ * RELEASE CONDITION: do not take consent from real users under 2026-10-12 until the backend
+ * deletes imported content after 180 days (W4). The text promises it. Also in the README's
+ * deploy steps.
+ */
 export const LATEST_POLICY_VERSION = "2026-10-12";

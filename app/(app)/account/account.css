@@ -405,3 +405,20 @@
 .grant-text p {
   margin: 0;
 }
+
+/* Standing notice while the self-audit consent is not granted. */
+.processing-stopped {
+  display: flex;
+  gap: 9px;
+  margin: 0 0 14px;
+  padding: 11px 13px;
+  border-radius: var(--radius-md);
+  background: var(--secondary);
+  color: var(--foreground);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.processing-stopped svg {
+  flex: none;
+  margin-top: 2px;
+}

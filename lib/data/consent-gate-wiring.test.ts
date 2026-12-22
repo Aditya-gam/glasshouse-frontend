@@ -6,13 +6,13 @@ import { describe, expect, it } from "vitest";
 
 /**
  * Tripwire: page files are excluded from unit coverage (async Server Components), so
- * nothing else fails if someone deletes a gate call. Every (app) screen except the
- * onboarding surface itself must await the consent gate (write-paths F1).
+ * nothing else fails if someone deletes a gate call. Every (app) screen must await the consent
+ * gate (write-paths F1), except onboarding (it takes the consent) and Account (export and
+ * deletion must work without it).
  */
 const GATED_PAGES = [
   "app/(app)/dashboard/page.tsx",
   "app/(app)/connect/page.tsx",
-  "app/(app)/account/page.tsx",
   "app/(app)/attribute/[code]/page.tsx",
   "app/(app)/defend/[code]/page.tsx",
 ];

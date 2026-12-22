@@ -2,7 +2,7 @@ import "server-only";
 
 import { LATEST_POLICY_VERSION } from "@/lib/consent/policy";
 import { getAccount } from "@/lib/dal/account";
-import { isDemoMode } from "@/lib/dal/backend";
+import { isDemoMode, requireSignIn } from "@/lib/dal/backend";
 import { CONNECTED_ACCOUNTS, type ConnectedAccount } from "@/lib/fixtures/account";
 import type { IconName } from "@/lib/icons";
 import type { AccountInfo } from "@/lib/schemas/account";
@@ -46,11 +46,15 @@ const DEMO_ACCOUNT: AccountInfo = {
   connectedAccounts: [],
 };
 
-/** The Account screen's data (`GET /v1/account`, W1), or the demo standing in demo mode. */
+/**
+ * The Account screen's data (`GET /v1/account`, W1), or the demo standing in demo mode. Needs a
+ * signed-in user but no `self_audit` consent: data rights do not depend on consent.
+ */
 export async function getAccountOverview(): Promise<AccountOverview> {
   if (isDemoMode()) {
     return { account: DEMO_ACCOUNT, connections: CONNECTED_ACCOUNTS, live: false };
   }
+  await requireSignIn();
   const account = await getAccount();
   return { account, connections: account.connectedAccounts.map(toConnection), live: true };
 }

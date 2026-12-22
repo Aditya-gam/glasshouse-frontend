@@ -347,6 +347,15 @@ export function AccountScreen({
             What you&rsquo;ve agreed to. Revoke anytime — revoking stops processing; it does not
             delete data (deletion is below).
           </p>
+          {!account.selfAudit.granted && (
+            <p className="processing-stopped" role="status">
+              <Icon name="circle-minus" size={16} />
+              <span>
+                <b>Processing is stopped.</b> No analysis runs without the self-audit consent. Your
+                data has not been deleted.
+              </span>
+            </p>
+          )}
           <div className="sec-card">
             <div className="row">
               <span className="row-ic">
@@ -358,7 +367,7 @@ export function AccountScreen({
                   {account.selfAudit.granted ? (
                     <span className="status-pill status-on">Granted</span>
                   ) : (
-                    <span className="status-pill status-off">Revoked</span>
+                    <span className="status-pill status-off">Not granted</span>
                   )}
                 </div>
                 <div className="row-desc">

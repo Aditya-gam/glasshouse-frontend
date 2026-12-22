@@ -54,6 +54,24 @@
   color: var(--muted-foreground);
 }
 
+.ob-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.ob-account {
+  font-size: 13px;
+  text-align: right;
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.ob-account:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+  border-radius: var(--radius-sm);
+}
+
 /* ---- Stepper ---- */
 .stepper ol {
   list-style: none;

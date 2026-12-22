@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, useTransition } from "react";
 
@@ -143,7 +144,12 @@ export function OnboardingWizard({ policyVersion, policy, live }: OnboardingWiza
               <span className="brand-sub">Privacy self-audit</span>
             </div>
           </div>
-          <ThemeToggle />
+          <div className="ob-actions">
+            <Link href="/account" className="ob-account">
+              Account &amp; data rights
+            </Link>
+            <ThemeToggle />
+          </div>
         </div>
 
         <nav className="stepper" aria-label="Onboarding progress">
