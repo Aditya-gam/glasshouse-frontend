@@ -38,6 +38,9 @@ interface AttributionViewProps {
   masked?: boolean;
   /** The text behind the evidence was deleted under the user's retention setting. */
   contentDiscarded?: boolean;
+  /** Without Art. 9 consent the backend sends no written explanation for ANY finding: one run
+   *  infers everything together, so the words for one attribute can reveal another. */
+  explanationsWithheld?: boolean;
   /** False = demo mode: answers stay local and say so. */
   live: boolean;
   /** The live inference id — carried into the Defend handoff (`?inference=`). */
@@ -66,6 +69,7 @@ export function AttributionView({
   evidence,
   masked = false,
   contentDiscarded = false,
+  explanationsWithheld = false,
   live,
   inferenceId,
 }: AttributionViewProps) {
@@ -174,14 +178,20 @@ export function AttributionView({
                     <ContentDiscarded headingLevel={3}>
                       <p>
                         Glasshouse deleted its copy of your posts under your data retention setting,
-                        so there is no text to quote here. The finding, its reliability and the
-                        reasons behind it were kept.
+                        so there is no text to quote here.{" "}
+                        {explanationsWithheld
+                          ? "The finding and its reliability were kept."
+                          : "The finding, its reliability and the reasons behind it were kept."}
                       </p>
                       <p>This removed our copy only. It did not change what you have published.</p>
                     </ContentDiscarded>
                   )}
                   {evidence.map((item) => (
-                    <EvidenceItem key={item.id} item={item} />
+                    <EvidenceItem
+                      key={item.id}
+                      item={item}
+                      explanationWithheld={explanationsWithheld}
+                    />
                   ))}
                 </div>
               )}
@@ -220,6 +230,16 @@ export function AttributionView({
                   </div>
                 </div>
 
+                {!masked && explanationsWithheld && (
+                  <div className="sum-reasoning">
+                    <span className="sum-reasoning-k">Explanation withheld</span>
+                    An explanation of one finding can reveal another, such as your birthplace. All
+                    of them are withheld until you grant the special-category consent.{" "}
+                    <Link href="/account#consents" className="sum-link">
+                      Review consent in Account
+                    </Link>
+                  </div>
+                )}
                 {!masked && finding.reasoning && (
                   <div className="sum-reasoning">
                     <span className="sum-reasoning-k">How it was inferred</span>

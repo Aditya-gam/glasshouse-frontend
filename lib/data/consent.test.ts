@@ -60,7 +60,9 @@ describe("requireSelfAuditConsent (the F1 route gate)", () => {
 
   it("passes when the LIVE account holds self_audit consent", async () => {
     server.use(http.get(`${BASE}/v1/account`, () => HttpResponse.json(account(true))));
-    await expect(requireSelfAuditConsent()).resolves.toBeUndefined();
+    await expect(requireSelfAuditConsent()).resolves.toMatchObject({
+      selfAudit: { granted: true },
+    });
     expect(redirect).not.toHaveBeenCalled();
   });
 });

@@ -41,10 +41,13 @@ export async function getConsentContext(): Promise<ConsentContext> {
  * account with `self_audit` granted passes. No grant leads to the consent step; an account
  * that cannot be read (any error, or a body that fails the Zod boundary) throws, so the
  * screen does not load either. Demo mode has no account and no user data to protect.
+ *
+ * Returns the account it read (null in demo mode), for screens that depend on another consent.
  */
-export async function requireSelfAuditConsent(): Promise<void> {
-  if (isDemoMode()) return;
+export async function requireSelfAuditConsent(): Promise<AccountInfo | null> {
+  if (isDemoMode()) return null;
   await requireSignIn();
-  const { selfAudit } = await getAccount();
-  if (!selfAudit.granted) redirect("/onboarding");
+  const account = await getAccount();
+  if (!account.selfAudit.granted) redirect("/onboarding");
+  return account;
 }

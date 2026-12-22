@@ -17,7 +17,7 @@ export default async function AttributionPage({
   params: Promise<{ code: string }>;
   searchParams: Promise<{ state?: string }>;
 }) {
-  await requireSelfAuditConsent();
+  const account = await requireSelfAuditConsent();
   const { code } = await params;
   const { state } = await searchParams;
   const attribution = await getAttribution(code);
@@ -36,6 +36,7 @@ export default async function AttributionPage({
       evidence={demoDiscarded ? DISCARDED_EVIDENCE : attribution.evidence}
       masked={attribution.masked}
       contentDiscarded={demoDiscarded || attribution.contentDiscarded}
+      explanationsWithheld={account !== null && !account.art9.granted}
       live={attribution.live}
       inferenceId={attribution.inferenceId}
     />

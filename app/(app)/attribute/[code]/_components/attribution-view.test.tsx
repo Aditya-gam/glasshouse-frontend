@@ -99,6 +99,29 @@ describe("AttributionView", () => {
     expect(screen.queryByText(/No signal found/)).not.toBeInTheDocument();
   });
 
+  it("without Art. 9 consent: explanations are withheld with a reason, not left blank", () => {
+    const evidence = EVIDENCE.map((item) => ({ ...item, rationale: "" }));
+    render(
+      <AttributionView
+        {...props}
+        finding={{ ...LOCATION, reasoning: "" }}
+        evidence={evidence}
+        initialState="loaded"
+        live
+        explanationsWithheld
+      />,
+    );
+    expect(
+      screen.getByText(/An explanation of one finding can reveal another/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Review consent in Account" })).toHaveAttribute(
+      "href",
+      "/account#consents",
+    );
+    // One per evidence item, plus the summary's own heading.
+    expect(screen.getAllByText("Explanation withheld")).toHaveLength(evidence.length + 1);
+  });
+
   it("masked wins over discarded: a sealed finding says nothing about its content", () => {
     render(
       <AttributionView

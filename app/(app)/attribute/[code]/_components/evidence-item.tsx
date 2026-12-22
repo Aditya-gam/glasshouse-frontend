@@ -4,7 +4,13 @@ import type { EvidenceItem as EvidenceItemData } from "@/lib/fixtures/attributio
 import { highlight } from "./highlight";
 import { KindBadge } from "./kind-badge";
 
-export function EvidenceItem({ item }: { item: EvidenceItemData }) {
+export function EvidenceItem({
+  item,
+  explanationWithheld = false,
+}: {
+  item: EvidenceItemData;
+  explanationWithheld?: boolean;
+}) {
   const spanClass = item.kind === "proven" ? "span-proven" : "span-likely";
   return (
     <article className="ev">
@@ -66,7 +72,9 @@ export function EvidenceItem({ item }: { item: EvidenceItemData }) {
       )}
 
       <div className="ev-foot">
-        <span className="ev-rationale">{item.rationale}</span>
+        <span className="ev-rationale">
+          {explanationWithheld ? "Explanation withheld" : item.rationale}
+        </span>
         <span className="ev-metric">
           {item.kind === "proven" ? (
             <>
