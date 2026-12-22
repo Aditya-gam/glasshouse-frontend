@@ -198,7 +198,9 @@ export const evalResultsV1EvalResultsGet = <ThrowOnError extends boolean = false
 /**
  * List Imports
  *
- * The caller's imports, newest first, cursor-paginated (envelope, not a bare array).
+ * The caller's imports, newest first, cursor-paginated like `GET /v1/runs`.
+ *
+ * `cursor` is an opaque token from a prior page's `next_cursor`; a malformed one is a 422.
  */
 export const listImportsV1ImportsGet = <ThrowOnError extends boolean = false>(options?: Options<ListImportsV1ImportsGetData, ThrowOnError>): RequestResult<ListImportsV1ImportsGetResponses, ListImportsV1ImportsGetErrors, ThrowOnError> => (options?.client ?? client).get<ListImportsV1ImportsGetResponses, ListImportsV1ImportsGetErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -209,7 +211,11 @@ export const listImportsV1ImportsGet = <ThrowOnError extends boolean = false>(op
 /**
  * Create Import
  *
- * Upload an export → an ingestion run (202 + run_id). Consent-gated; limits enforced in W2.
+ * Upload an export → an ingestion run (202 + run_id).
+ *
+ * Send the extracted files or the export's zip. 403 without `self_audit` consent, 413 over the
+ * size limit, 503 with `Retry-After` when too many uploads are in progress. A repeated
+ * `Idempotency-Key` returns the original run without storing or processing the upload again.
  */
 export const createImportV1ImportsPost = <ThrowOnError extends boolean = false>(options: Options<CreateImportV1ImportsPostData, ThrowOnError>): RequestResult<CreateImportV1ImportsPostResponses, CreateImportV1ImportsPostErrors, ThrowOnError> => (options.client ?? client).post<CreateImportV1ImportsPostResponses, CreateImportV1ImportsPostErrors, ThrowOnError>({
     ...formDataBodySerializer,
@@ -224,6 +230,8 @@ export const createImportV1ImportsPost = <ThrowOnError extends boolean = false>(
 
 /**
  * Get Import
+ *
+ * One import with its run's status; 404 if absent or another user's.
  */
 export const getImportV1ImportsImportIdGet = <ThrowOnError extends boolean = false>(options: Options<GetImportV1ImportsImportIdGetData, ThrowOnError>): RequestResult<GetImportV1ImportsImportIdGetResponses, GetImportV1ImportsImportIdGetErrors, ThrowOnError> => (options.client ?? client).get<GetImportV1ImportsImportIdGetResponses, GetImportV1ImportsImportIdGetErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

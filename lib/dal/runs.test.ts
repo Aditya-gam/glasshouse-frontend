@@ -34,12 +34,12 @@ describe("createAttackRun", () => {
       }),
     );
 
-    const handle = await createAttackRun("location", "idem-1");
+    const handle = await createAttackRun("idem-1");
 
     expect(handle).toEqual({ runId: RUN_ID, status: "queued" });
     expect(seen?.auth).toBe("Bearer test-jwt");
     expect(seen?.idem).toBe("idem-1");
-    expect(seen?.body).toEqual({ type: "attack", params: { attribute: "location" } });
+    expect(seen?.body).toEqual({ type: "attack" });
   });
 
   it("maps a problem+json error to a typed BackendError carrying the status", async () => {
@@ -57,8 +57,8 @@ describe("createAttackRun", () => {
       ),
     );
 
-    await expect(createAttackRun("location")).rejects.toBeInstanceOf(BackendError);
-    await expect(createAttackRun("location")).rejects.toMatchObject({ status: 422 });
+    await expect(createAttackRun()).rejects.toBeInstanceOf(BackendError);
+    await expect(createAttackRun()).rejects.toMatchObject({ status: 422 });
   });
 
   it("fails closed: with no Clerk token it sends no auth header and surfaces the backend 401", async () => {
@@ -74,7 +74,7 @@ describe("createAttackRun", () => {
       }),
     );
 
-    await expect(createAttackRun("location")).rejects.toMatchObject({ status: 401 });
+    await expect(createAttackRun()).rejects.toMatchObject({ status: 401 });
     expect(authHeader).toBeNull();
   });
 
@@ -82,7 +82,7 @@ describe("createAttackRun", () => {
     server.use(
       http.post(`${BASE}/v1/runs`, () => HttpResponse.json({ wrong: "shape" }, { status: 202 })),
     );
-    await expect(createAttackRun("location")).rejects.toThrow();
+    await expect(createAttackRun()).rejects.toThrow();
   });
 });
 

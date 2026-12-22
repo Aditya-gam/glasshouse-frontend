@@ -8,8 +8,8 @@ import { zRunAccepted, zRunStatus } from "@/lib/api/zod.gen";
 import { backendAuth, toBackendError } from "./backend";
 
 /**
- * Runs DAL — the live attack-run path (the one endpoint shipped at BE M1). Inferences,
- * eval, and remediations still 501, so their screens stay on fixtures until they land.
+ * Runs DAL — start an attack run, and read any run's status. Uploads and exports are runs too,
+ * created by their own endpoints.
  */
 
 export interface AttackRunHandle {
@@ -18,16 +18,15 @@ export interface AttackRunHandle {
 }
 
 /**
- * Start an attack run on a single attribute. `POST /v1/runs {type:"attack"}` → 202.
- * The Idempotency-Key dedupes client retries (a double-submit yields one run).
+ * Start an audit: one attack run over all eight attributes (`POST /v1/runs {type:"attack"}` →
+ * 202). The Idempotency-Key dedupes client retries (a double-submit yields one run).
  */
 export async function createAttackRun(
-  attribute: string,
   idempotencyKey: string = randomUUID(),
 ): Promise<AttackRunHandle> {
   const { token, devUserId } = await backendAuth();
   const { data, error, response } = await createRunV1RunsPost({
-    body: { type: "attack", params: { attribute } },
+    body: { type: "attack" },
     auth: token,
     headers: {
       "idempotency-key": idempotencyKey,

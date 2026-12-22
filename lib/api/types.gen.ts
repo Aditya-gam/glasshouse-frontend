@@ -186,20 +186,6 @@ export type BenchmarkRead = {
 };
 
 /**
- * Body_create_import_v1_imports_post
- */
-export type BodyCreateImportV1ImportsPost = {
-    /**
-     * Files
-     */
-    files: Array<Blob | File>;
-    /**
-     * Platform
-     */
-    platform: 'reddit' | 'x';
-};
-
-/**
  * Candidate
  */
 export type Candidate = {
@@ -1562,7 +1548,16 @@ export type ListImportsV1ImportsGetData = {
         'x-dev-user-id'?: string | null;
     };
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+    };
     url: '/v1/imports';
 };
 
@@ -1601,7 +1596,16 @@ export type ListImportsV1ImportsGetResponses = {
 export type ListImportsV1ImportsGetResponse = ListImportsV1ImportsGetResponses[keyof ListImportsV1ImportsGetResponses];
 
 export type CreateImportV1ImportsPostData = {
-    body: BodyCreateImportV1ImportsPost;
+    body: {
+        /**
+         * Files
+         */
+        files: Array<Blob | File>;
+        /**
+         * Platform
+         */
+        platform: 'reddit' | 'x';
+    };
     headers?: {
         /**
          * Idempotency-Key
@@ -1627,9 +1631,17 @@ export type CreateImportV1ImportsPostErrors = {
      */
     401: Problem;
     /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
      * Not Found
      */
     404: Problem;
+    /**
+     * Request Entity Too Large
+     */
+    413: Problem;
     /**
      * Unprocessable Entity
      */
@@ -1638,6 +1650,10 @@ export type CreateImportV1ImportsPostErrors = {
      * Not Implemented
      */
     501: Problem;
+    /**
+     * Service Unavailable
+     */
+    503: Problem;
 };
 
 export type CreateImportV1ImportsPostError = CreateImportV1ImportsPostErrors[keyof CreateImportV1ImportsPostErrors];

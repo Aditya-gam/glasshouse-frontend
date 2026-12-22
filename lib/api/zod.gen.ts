@@ -30,14 +30,6 @@ export const zBenchmarkRead = z.object({
 });
 
 /**
- * Body_create_import_v1_imports_post
- */
-export const zBodyCreateImportV1ImportsPost = z.object({
-    files: z.array(z.string()),
-    platform: z.enum(['reddit', 'x'])
-});
-
-/**
  * Candidate
  */
 export const zCandidate = z.object({
@@ -620,12 +612,20 @@ export const zListImportsV1ImportsGetHeaders = z.object({
     'x-dev-user-id': z.uuid().nullish()
 });
 
+export const zListImportsV1ImportsGetQuery = z.object({
+    limit: z.int().gte(1).lte(100).optional().default(20),
+    cursor: z.string().nullish()
+});
+
 /**
  * Successful Response
  */
 export const zListImportsV1ImportsGetResponse = zImportPage;
 
-export const zCreateImportV1ImportsPostBody = zBodyCreateImportV1ImportsPost;
+export const zCreateImportV1ImportsPostBody = z.object({
+    files: z.array(z.string()),
+    platform: z.enum(['reddit', 'x'])
+});
 
 export const zCreateImportV1ImportsPostHeaders = z.object({
     'idempotency-key': z.string().nullish(),

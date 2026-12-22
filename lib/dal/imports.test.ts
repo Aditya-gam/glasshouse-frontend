@@ -19,9 +19,11 @@ const BASE = "http://localhost:8000";
 describe("listImports", () => {
   it("maps the wire ImportPage to UI shapes — nulls become absent keys", async () => {
     let auth: string | null = null;
+    let query = "";
     server.use(
       http.get(`${BASE}/v1/imports`, ({ request }) => {
         auth = request.headers.get("authorization");
+        query = new URL(request.url).search;
         return HttpResponse.json({
           items: [
             {
@@ -43,14 +45,16 @@ describe("listImports", () => {
               created_at: null,
             },
           ],
-          next_cursor: null,
+          next_cursor: "page-3",
         });
       }),
     );
 
-    const imports = await listImports();
+    const { items: imports, nextCursor } = await listImports({ limit: 5, cursor: "page-2" });
 
     expect(auth).toBe("Bearer test-jwt");
+    expect(query).toBe("?limit=5&cursor=page-2");
+    expect(nextCursor).toBe("page-3");
     expect(imports[0]).toEqual({
       id: "22222222-2222-4222-8222-222222222222",
       platform: "reddit",
@@ -58,6 +62,7 @@ describe("listImports", () => {
       runId: "11111111-1111-4111-8111-111111111111",
       keptCount: 42,
       droppedCount: 7,
+      createdAt: "2026-10-11T09:00:00Z",
     });
     expect(imports[1]).toEqual({ id: "33333333-3333-4333-8333-333333333333", status: "running" });
   });
