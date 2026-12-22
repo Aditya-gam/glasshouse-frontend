@@ -15,8 +15,8 @@ export function Welcome({ headingRef }: WelcomeProps) {
       </h1>
       <p className="lede">
         See what an AI can infer about you from data you already control — then reduce what&rsquo;s
-        exposed, and measure the drop. You&rsquo;re auditing yourself. Nothing is shared, and
-        nothing runs until you consent.
+        exposed, and measure the drop. You&rsquo;re auditing yourself, and nothing runs until you
+        consent.
       </p>
       <div className="pillars">
         <Pillar step="01" title="Attack" icon="crosshair">
