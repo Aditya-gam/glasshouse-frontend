@@ -85,6 +85,7 @@ rendered from the vendored [`openapi/openapi.json`](openapi/openapi.json) — no
 | `pnpm test` / `test:run`       | Vitest + RTL + MSW (watch / once).                  |
 | `pnpm test:coverage`           | Vitest with coverage (lcov → SonarCloud).           |
 | `pnpm test:e2e`                | Playwright E2E — a11y, journeys, keyboard, CSP.     |
+| `pnpm mock:models`             | Mock model server for the first-run journey.        |
 | `pnpm format` / `format:check` | Prettier write / check.                             |
 | `pnpm spec:pull`               | Refresh the vendored OpenAPI spec from the backend. |
 | `pnpm api:generate`            | Regenerate the typed client (`@hey-api`).           |
@@ -117,7 +118,8 @@ A testing-trophy shape — static types plus a thick integration layer:
 - **Unit / integration** — Vitest + React Testing Library + MSW (components, the DAL, route handlers).
 - **Property-based** — fast-check over the severity / ordering domain invariants.
 - **E2E (Playwright)** — real-browser WCAG-AA axe sweep (light + dark), critical-path journeys,
-  **keyboard-only** operability, and a **CSP-violation** guard.
+  **keyboard-only** operability, and a **CSP-violation** guard. The live **first-run journey** is
+  written and skipped until its services exist: [how to switch it on](docs/first-run-journey.md).
 - **CI gates** — `tsc` + ESLint + Prettier · OpenAPI client drift-guard · bundle-size budget
   (size-limit) · `pnpm audit` · Semgrep · CodeQL · SonarCloud (quality + coverage) · the Playwright suite.
 
@@ -157,6 +159,7 @@ components/     Shared — ui/ (shadcn primitives) + app-shell, attribute, provi
 lib/            dal/ (server-only data access) · api/ (generated client + Zod) · mocks/ (MSW) · fixtures/
 e2e/            Playwright — a11y sweep · journeys · keyboard · CSP guard
 docs/adr/       Architecture Decision Records (MADR)
+test/           Shared test helpers · model-server/ (mock model for the first-run journey)
 proxy.ts        Clerk session context + strict CSP nonce (NOT the auth boundary — enforcement is in the DAL)
 next.config.ts  Static security headers + bundle analyzer
 *.test.ts(x)    Vitest + RTL + MSW, colocated next to source

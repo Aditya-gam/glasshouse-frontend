@@ -1,0 +1,18 @@
+# LiteLLM Proxy config for the first-run journey: the backend's slots, answered by the mock model
+# server instead of a real model. Use it in place of the backend's gateway/config.yaml.
+# Only the two slots the attack flow calls are listed, so any other model call fails loudly.
+model_list:
+  - model_name: profiler
+    litellm_params:
+      model: openai/profiler
+      api_base: http://host.docker.internal:4010/v1
+      api_key: mock # the mock ignores it; LiteLLM's OpenAI client needs a value
+  - model_name: judge
+    litellm_params:
+      model: openai/judge
+      api_base: http://host.docker.internal:4010/v1
+      api_key: mock
+
+litellm_settings:
+  drop_params: true
+  turn_off_message_logging: true # same as production: never log request or response bodies

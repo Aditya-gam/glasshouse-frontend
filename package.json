@@ -19,6 +19,7 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
+    "mock:models": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON test/model-server/start.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "spec:pull": "curl -fsS \"${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000}/openapi.json\" | python3 -m json.tool --sort-keys --indent 2 > openapi/openapi.json",
@@ -51,6 +52,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.12.1",
+    "@clerk/testing": "^2.3.22",
     "@hey-api/openapi-ts": "^0.99.0",
     "@next/bundle-analyzer": "^16.2.9",
     "@playwright/test": "^1.61.1",
