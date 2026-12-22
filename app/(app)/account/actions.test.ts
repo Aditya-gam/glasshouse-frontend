@@ -198,6 +198,16 @@ describe("eraseAccountAction (ok:true is what lets the caller remove the sign-in
 
   it.each([
     ["501 (not built)", stub501, "unavailable"],
+    [
+      "503 because a job is still using the data",
+      () =>
+        HttpResponse.json(
+          { type: "https://glasshouse.app/problems/erasure-busy", title: "In use", status: 503 },
+          { status: 503 },
+        ),
+      "busy",
+    ],
+    ["any other 503", () => new HttpResponse(null, { status: 503 }), "error"],
     ["500", () => new HttpResponse(null, { status: 500 }), "error"],
     ["200 without a confirmation", () => HttpResponse.json({}), "error"],
     ["202 (accepted, not done)", () => new HttpResponse(null, { status: 202 }), "error"],

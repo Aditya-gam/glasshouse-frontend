@@ -1,6 +1,6 @@
 "use client";
 
-import { useClerk, useUser } from "@clerk/nextjs";
+import { useClerk, useReverification, useUser } from "@clerk/nextjs";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -33,6 +33,7 @@ import {
   updateConsentAction,
   updateRetentionAction,
 } from "../actions";
+import { downloadExport } from "./download-export";
 import { SafetySection } from "./safety-section";
 
 import "../account.css";
@@ -51,6 +52,14 @@ export const DELETE_PHRASE = "delete my account";
 
 const EXPORT_POLL_MS = 3000;
 const EXPORT_POLL_MAX = 60; // ~3 minutes at the default interval, then re-request
+
+/** Each deletion that did not go through says what is true of the data and the sign-in. */
+const ERASE_PROBLEMS: Record<"busy" | "unavailable" | "error", string> = {
+  busy: "A job is still using your data, so nothing was deleted. Try again when it has finished.",
+  unavailable: "Deleting your account is not available yet. Nothing was deleted.",
+  error:
+    "We could not confirm that your data was deleted. Your sign-in was not removed. Try again.",
+};
 
 const RETENTION: { key: Retention; label: string }[] = [
   { key: "retain", label: "Retain, encrypted" },
@@ -134,7 +143,11 @@ export function AccountScreen({
   const [dialog, setDialog] = useState<AccountDialog>(null);
   const [deleteTyped, setDeleteTyped] = useState("");
   const [exportState, setExportState] = useState<ExportState>({ phase: "idle" });
+  /** Why the last deletion attempt did not go through; shown in its dialog. */
+  const [eraseProblem, setEraseProblem] = useState<string | null>(null);
+  /** The data is erased, but the sign-in could not be removed. */
   const [identityError, setIdentityError] = useState(false);
+  const [exportProblem, setExportProblem] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const pollCount = useRef(0);
 
@@ -232,18 +245,15 @@ export function AccountScreen({
   };
 
   const requestBundle = () => {
+    setExportProblem(null);
     if (!live) {
       toast("Export requested (demo — nothing stored, no bundle is prepared)");
       return;
     }
     startTransition(async () => {
-      const result = await requestExportAction();
+      const result = await requestExportAction().catch(() => ({ ok: false as const }));
       if (!result.ok) {
-        toast.error(
-          result.code === "unavailable"
-            ? "Exporting is not available yet."
-            : "We couldn't start the export — try again.",
-        );
+        setExportProblem("We could not start the export. Try again.");
         return;
       }
       pollCount.current = 0;
@@ -252,8 +262,47 @@ export function AccountScreen({
     });
   };
 
+  const download = (runId: string) =>
+    startTransition(async () => {
+      const result = await downloadExport(runId);
+      if (result === "ok") {
+        setExportProblem(null);
+        return;
+      }
+      if (result === "gone") {
+        // Expired, or it holds special-category findings whose consent was withdrawn since.
+        setExportState({ phase: "idle" });
+        setExportProblem("That download is no longer available. Request a new bundle.");
+      } else {
+        setExportProblem("We could not download your bundle. Try again.");
+      }
+    });
+
+  // Clerk asks for a fresh sign-in before it deletes a user; this shows that prompt.
+  const deleteSignIn = useReverification(async () => {
+    await user?.delete();
+    return true;
+  });
+
+  /** D5 step 2: our data is erased, so remove the sign-in and leave. */
+  const removeSignIn = async () => {
+    try {
+      await deleteSignIn();
+    } catch {
+      // No false success: the data is gone, the sign-in is not. Trying again is safe.
+      setIdentityError(true);
+      return;
+    }
+    try {
+      await signOut({ redirectUrl: "/" });
+    } catch {
+      // Identity IS deleted; the session is dead either way — leave the app.
+      router.push("/");
+    }
+  };
+
   const confirmDelete = () => {
-    setIdentityError(false);
+    setEraseProblem(null);
     if (!live) {
       setDialog(null);
       toast("Account deletion acknowledged (demo — nothing stored, nothing deleted)");
@@ -261,38 +310,22 @@ export function AccountScreen({
     }
     // D5 needs BOTH steps; refuse to start an erasure we can't finish.
     if (!user) {
-      toast.error("Your sign-in session isn't ready — reload the page and try again.");
+      setEraseProblem("Your sign-in session is not ready. Reload the page and try again.");
       return;
     }
-    const clerkUser = user;
     startTransition(async () => {
-      const result = await eraseAccountAction();
-      // Anything but a confirmed erasure stops here: the sign-in stays, so the user can
-      // still reach their data and try again.
+      const result = await eraseAccountAction().catch(() => ({
+        ok: false as const,
+        code: "error" as const,
+      }));
+      // Anything but a confirmed erasure stops here: the sign-in stays, so the user can still
+      // reach their data and try again.
       if (!result.ok) {
-        setDialog(null);
-        toast.error(
-          result.code === "unavailable"
-            ? "Deleting your account is not available yet. Nothing was deleted."
-            : "We could not confirm that your data was deleted. Your sign-in was not removed. Try again.",
-        );
+        setEraseProblem(ERASE_PROBLEMS[result.code]);
         return;
       }
-      // D5 step 2: our data is erased (204); remove the Clerk identity, then sign out.
-      try {
-        await clerkUser.delete();
-      } catch {
-        // No false success: the data is gone, the sign-in identity is not.
-        setIdentityError(true);
-        setDialog(null);
-        return;
-      }
-      try {
-        await signOut({ redirectUrl: "/" });
-      } catch {
-        // Identity IS deleted; the session is dead either way — leave the app.
-        router.push("/");
-      }
+      setDialog(null); // Clerk's prompt must not open underneath our dialog
+      await removeSignIn();
     });
   };
 
@@ -544,15 +577,15 @@ export function AccountScreen({
             </span>
             <h2>Export your data</h2>
           </div>
-          <p className="sec-desc">A complete copy of everything we hold about you (DSAR).</p>
+          <p className="sec-desc">A copy of the data we hold about you (DSAR).</p>
           <div className="sec-card">
             <div className="export-row">
               <div className="row-body">
                 <div className="row-name">Download my data bundle</div>
                 <ul className="export-list">
-                  <li>Your imported items and photos</li>
+                  <li>Your imported posts and comments</li>
                   <li>Every inference, with evidence and calibrated reliability</li>
-                  <li>Your consents and the audit log</li>
+                  <li>Suggested edits, your consents, and each audit, import and export</li>
                 </ul>
                 {exportState.phase === "preparing" && (
                   <p className="row-meta" role="status">
@@ -561,11 +594,15 @@ export function AccountScreen({
                 )}
                 {exportState.phase === "ready" && (
                   <p className="row-meta" role="status">
-                    Your bundle is ready:{" "}
-                    <a className="link-btn" href={`/api/export/${exportState.runId}`} download>
-                      download it
-                    </a>{" "}
-                    (owner-only link, expires).
+                    Your bundle is ready. It can be downloaded for 24 hours.{" "}
+                    <button
+                      type="button"
+                      className="link-btn"
+                      disabled={pending}
+                      onClick={() => download(exportState.runId)}
+                    >
+                      Download it
+                    </button>
                   </p>
                 )}
                 {exportState.phase === "failed" && (
@@ -573,7 +610,19 @@ export function AccountScreen({
                     The export didn&rsquo;t finish — request it again.
                   </p>
                 )}
+                {exportProblem && (
+                  <p className="unavailable" role="alert">
+                    {exportProblem}
+                  </p>
+                )}
                 {!canExport && <p className="unavailable">Exporting is not available yet.</p>}
+                {canExport && !account.art9.granted && (
+                  <p className="unavailable">
+                    You have not granted the special-category consent, so the file leaves out
+                    special-category findings and all written explanations. To include them, grant
+                    it before you request the bundle.
+                  </p>
+                )}
               </div>
               <Button variant="secondary" disabled={pending || !canExport} onClick={requestBundle}>
                 <Icon name="download" size={15} /> Request bundle
@@ -632,25 +681,35 @@ export function AccountScreen({
                 <div className="danger-caveat" role="alert">
                   <Icon name="shield-alert" size={16} />
                   <span>
-                    <b>Your data is erased, but your sign-in wasn&rsquo;t removed.</b> The deletion
-                    of your encrypted data and key succeeded; removing the sign-in identity failed.
-                    Sign out and remove the sign-in from your identity provider.
+                    <b>Your data is deleted, but your sign-in is not.</b> Everything we held about
+                    you is gone. Removing the sign-in did not go through.{" "}
+                    <button
+                      type="button"
+                      className="link-btn"
+                      disabled={pending}
+                      onClick={() => startTransition(removeSignIn)}
+                    >
+                      Remove the sign-in
+                    </button>
                   </span>
                 </div>
               )}
               {!canErase && (
                 <p className="unavailable">Deleting your account is not available yet.</p>
               )}
-              <Button
-                className="btn-danger"
-                disabled={!canErase}
-                onClick={() => {
-                  setDeleteTyped("");
-                  setDialog("delete");
-                }}
-              >
-                <Icon name="trash-2" size={15} /> Delete account
-              </Button>
+              {!identityError && (
+                <Button
+                  className="btn-danger"
+                  disabled={!canErase}
+                  onClick={() => {
+                    setDeleteTyped("");
+                    setEraseProblem(null);
+                    setDialog("delete");
+                  }}
+                >
+                  <Icon name="trash-2" size={15} /> Delete account
+                </Button>
+              )}
             </div>
           </div>
         </section>
@@ -834,6 +893,11 @@ export function AccountScreen({
               onChange={(e) => setDeleteTyped(e.target.value)}
             />
           </div>
+          {eraseProblem && (
+            <p className="unavailable" role="alert">
+              {eraseProblem}
+            </p>
+          )}
           <DialogFooter>
             <Button variant="secondary" disabled={pending} onClick={() => setDialog(null)}>
               Cancel
@@ -843,7 +907,7 @@ export function AccountScreen({
               disabled={deleteTyped.trim().toLowerCase() !== DELETE_PHRASE || pending}
               onClick={confirmDelete}
             >
-              {pending ? "Deleting…" : "Permanently delete"}
+              {pending ? "Deleting…" : eraseProblem ? "Try again" : "Permanently delete"}
             </Button>
           </DialogFooter>
         </DialogContent>

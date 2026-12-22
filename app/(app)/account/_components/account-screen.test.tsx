@@ -52,7 +52,12 @@ vi.mock("../actions", () => ({
 vi.mock("@clerk/nextjs", () => ({
   useUser: () => ({ user: clerkState.user }),
   useClerk: () => ({ signOut }),
+  useReverification: (action: () => Promise<unknown>) => action,
 }));
+const { downloadExport } = vi.hoisted(() => ({
+  downloadExport: vi.fn<(runId: string) => Promise<"ok" | "gone" | "error">>(),
+}));
+vi.mock("./download-export", () => ({ downloadExport }));
 
 import { AccountScreen, DELETE_PHRASE } from "./account-screen";
 
@@ -204,10 +209,12 @@ describe("AccountScreen (live)", () => {
     renderScreen(); // 25ms poll interval (test override), real timers
     await user.click(screen.getByRole("button", { name: /Request bundle/ }));
     expect(await screen.findByText(/Preparing your bundle/)).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /download it/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Download it" })).not.toBeInTheDocument();
 
-    const link = await screen.findByRole("link", { name: /download it/ });
-    expect(link).toHaveAttribute("href", `/api/export/${RUN_ID}`);
+    downloadExport.mockResolvedValueOnce("gone");
+    await user.click(await screen.findByRole("button", { name: "Download it" }));
+    expect(downloadExport).toHaveBeenCalledWith(RUN_ID);
+    expect(await screen.findByText(/That download is no longer available/)).toBeInTheDocument();
   });
 
   it("delete requires the TYPED phrase before the button arms (D5)", async () => {
@@ -236,19 +243,36 @@ describe("AccountScreen (live)", () => {
     expect(eraseOrder).toBeLessThan(clerkOrder);
   });
 
-  it.each(["unavailable", "error"] as const)(
-    "never removes the sign-in when the erasure is not confirmed (%s)",
-    async (code) => {
+  it.each([
+    ["busy", /A job is still using your data, so nothing was deleted/],
+    ["unavailable", /not available yet. Nothing was deleted/],
+    ["error", /could not confirm that your data was deleted. Your sign-in was not removed/],
+  ] as const)(
+    "never removes the sign-in when the erasure is not confirmed, and says why (%s)",
+    async (code, message) => {
       eraseAccountAction.mockResolvedValueOnce({ ok: false, code });
       const user = userEvent.setup();
       renderScreen();
       await armDelete(user);
-      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-      expect(eraseAccountAction).toHaveBeenCalledOnce();
+      expect(await screen.findByText(message)).toBeInTheDocument();
       expect(deleteUser).not.toHaveBeenCalled();
       expect(signOut).not.toHaveBeenCalled();
+
+      // Trying again from the same dialog completes it.
+      await user.click(await screen.findByRole("button", { name: "Try again" }));
+      await waitFor(() => expect(signOut).toHaveBeenCalled());
+      expect(deleteUser).toHaveBeenCalledOnce();
     },
   );
+
+  it("never removes the sign-in when the request itself is lost", async () => {
+    eraseAccountAction.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const user = userEvent.setup();
+    renderScreen();
+    await armDelete(user);
+    expect(await screen.findByText(/Your sign-in was not removed/)).toBeInTheDocument();
+    expect(deleteUser).not.toHaveBeenCalled();
+  });
 
   it("routes that are not built are disabled and say so", () => {
     renderScreen({
@@ -285,8 +309,13 @@ describe("AccountScreen (live)", () => {
     renderScreen();
     await armDelete(user);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(/sign-in wasn.t removed/);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /Your data is deleted, but your sign-in is not/,
+    );
     expect(signOut).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Remove the sign-in" }));
+    await waitFor(() => expect(signOut).toHaveBeenCalled());
+    expect(eraseAccountAction).toHaveBeenCalledOnce(); // the data is not erased twice
   });
 
   it("a failed sign-out AFTER identity deletion leaves the app without a false alert", async () => {

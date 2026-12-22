@@ -12,7 +12,7 @@ export interface Capabilities {
 
 export const CAPABILITIES: Capabilities = {
   upload: true,
-  erasure: false,
+  erasure: true,
   retention: false,
-  export: false,
+  export: true,
 };

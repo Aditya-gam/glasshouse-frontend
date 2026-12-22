@@ -104,7 +104,8 @@ export async function exportRunStatusAction(input: unknown): Promise<ExportStatu
   }
 }
 
-export type EraseActionResult = { ok: true } | Failure;
+/** `busy`: a job is still using the account's data, and the backend deleted nothing. */
+export type EraseActionResult = { ok: true } | Failure | { ok: false; code: "busy" };
 
 /**
  * D5 step 1: the backend's synchronous erasure (objects → rows → DEK cascade = the
@@ -117,6 +118,10 @@ export async function eraseAccountAction(): Promise<EraseActionResult> {
     await eraseAccount();
     return { ok: true };
   } catch (error) {
+    // Only this problem type promises that nothing was deleted; another 503 promises nothing.
+    if (error instanceof BackendError && error.problem?.type?.endsWith("/erasure-busy")) {
+      return { ok: false, code: "busy" };
+    }
     return toFailure(error);
   }
 }
