@@ -63,19 +63,24 @@ export function DefendView({
 }: DefendViewProps) {
   const { lens } = useLens();
   const [view, setView] = useState<DefendViewState>(initialState);
-  const [selectedKey, setSelectedKey] = useState<DefendOptionKey>("minimal");
+  // The decoy is never selected without its two gates, so nothing below may default to it.
+  const truthful = options.filter((o) => o.key !== "decoy");
+  // A proven run opens on the lightest option that worked, not on one that did not.
+  const [selectedKey, setSelectedKey] = useState<DefendOptionKey>(
+    (live && truthful.find((o) => !o.recovered)?.key) || "minimal",
+  );
   const [decoyEnabled, setDecoyEnabled] = useState(false);
   const [dialog, setDialog] = useState<DecoyDialog>(null);
   const run = useDefendRun(view === "loading", () => setView("loaded"));
 
-  const opt = options.find((o) => o.key === selectedKey) ?? options.at(0);
+  const opt = options.find((o) => o.key === selectedKey) ?? truthful.at(0);
   const subject = label.toLowerCase();
   // The backend proves a run, not each option: an option counts only if its run was proven and
   // the adversary no longer recovered the value with it. The demo's samples are all proven.
   const optProven = !live || (initialState === "loaded" && opt?.recovered === false);
   // The option that lowered the number most stands for a run in which none was proven.
-  const best = options.length
-    ? options.reduce((lowest, o) => (o.after < lowest.after ? o : lowest))
+  const best = truthful.length
+    ? truthful.reduce((lowest, o) => (o.after < lowest.after ? o : lowest))
     : undefined;
   // Every source item is gone: the measured result stands, but there is nothing left to quote.
   const editsDiscarded =

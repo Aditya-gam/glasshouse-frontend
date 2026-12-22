@@ -118,6 +118,21 @@ describe("DefendView", () => {
     expect(screen.queryByText(/no longer recover|Proven by|Beats run-to-run|your city/)).toBeNull();
   });
 
+  it("live, not proven: the way on never lands on the decoy, however low its number", async () => {
+    const user = userEvent.setup();
+    const decoy = { ...OPTIONS[3], key: "decoy" as const, after: 0.01 };
+    const light = { ...OPTIONS[0], recovered: true };
+    render(<DefendView {...props} live options={[light, decoy]} initialState="unproven" />);
+    await user.click(screen.getByRole("button", { name: /See the tested options/ }));
+    expect(screen.getByRole("radio", { name: new RegExp(light.name) })).toBeChecked();
+  });
+
+  it("live, proven: opens on an option that worked", () => {
+    const light = { ...OPTIONS[0], recovered: true };
+    render(<DefendView {...props} live options={[light, OPTIONS[1]]} initialState="loaded" />);
+    expect(screen.getByText("no longer recover your current location")).toBeInTheDocument();
+  });
+
   it("names the attribute it was given, and labels only sample data as demo data", () => {
     const { rerender } = render(<DefendView {...props} initialState="loaded" />);
     expect(screen.getByText(/Demo data/)).toBeInTheDocument();
