@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icon";
 import { Switch } from "@/components/ui/switch";
+import type { Capabilities } from "@/lib/capabilities";
 import type { ConnectedAccount } from "@/lib/fixtures/account";
 import type { AccountInfo, ConsentPurpose, Retention } from "@/lib/schemas/account";
 
@@ -60,6 +61,8 @@ interface AccountScreenProps {
   connections: ConnectedAccount[];
   /** False = demo fixtures (backend absent): mutations stay local and say so. */
   live: boolean;
+  /** Which backend routes work. Not consulted in the demo, which calls none of them. */
+  capabilities: Capabilities;
   /** Export-run poll interval; overridden only by tests. */
   exportPollMs?: number;
 }
@@ -106,8 +109,12 @@ export function AccountScreen({
   account: initial,
   connections,
   live,
+  capabilities,
   exportPollMs = EXPORT_POLL_MS,
 }: AccountScreenProps) {
+  const canSetRetention = !live || capabilities.retention;
+  const canExport = !live || capabilities.export;
+  const canErase = !live || capabilities.erasure;
   const { lens } = useLens();
   const { user } = useUser();
   const { signOut } = useClerk();
@@ -201,11 +208,15 @@ export function AccountScreen({
     }
     startTransition(async () => {
       const result = await updateRetentionAction({ retention: key });
-      if (!result.ok) {
-        toast.error("We couldn't change retention — nothing changed. Try again.");
+      if (!result.ok || !result.account) {
+        toast.error(
+          !result.ok && result.code === "unavailable"
+            ? "Changing retention is not available yet. Nothing changed."
+            : "We couldn't change retention — nothing changed. Try again.",
+        );
         return;
       }
-      setAccount(result.account ?? { ...account, retention: key });
+      setAccount(result.account); // what the backend stored, not what was clicked
       toast(label);
     });
   };
@@ -218,16 +229,16 @@ export function AccountScreen({
     startTransition(async () => {
       const result = await requestExportAction();
       if (!result.ok) {
-        toast.error("We couldn't start the export — try again.");
+        toast.error(
+          result.code === "unavailable"
+            ? "Exporting is not available yet."
+            : "We couldn't start the export — try again.",
+        );
         return;
       }
-      if (result.runId) {
-        pollCount.current = 0;
-        setExportState({ phase: "preparing", runId: result.runId });
-        toast("Preparing your bundle — the download appears here when it's ready");
-      } else {
-        toast("Export requested (demo — nothing stored)");
-      }
+      pollCount.current = 0;
+      setExportState({ phase: "preparing", runId: result.runId });
+      toast("Preparing your bundle — the download appears here when it's ready");
     });
   };
 
@@ -246,8 +257,15 @@ export function AccountScreen({
     const clerkUser = user;
     startTransition(async () => {
       const result = await eraseAccountAction();
+      // Anything but a confirmed erasure stops here: the sign-in stays, so the user can
+      // still reach their data and try again.
       if (!result.ok) {
-        toast.error("Deletion failed — nothing was removed. Try again.");
+        setDialog(null);
+        toast.error(
+          result.code === "unavailable"
+            ? "Deleting your account is not available yet. Nothing was deleted."
+            : "We could not confirm that your data was deleted. Your sign-in was not removed. Try again.",
+        );
         return;
       }
       // D5 step 2: our data is erased (204); remove the Clerk identity, then sign out.
@@ -423,7 +441,7 @@ export function AccountScreen({
                     className={"seg-btn" + (account.retention === r.key ? " seg-btn--active" : "")}
                     role="radio"
                     aria-checked={account.retention === r.key}
-                    disabled={pending}
+                    disabled={pending || !canSetRetention}
                     onClick={() => setRet(r.key)}
                   >
                     {r.label}
@@ -431,6 +449,9 @@ export function AccountScreen({
                 ))}
               </div>
               <RetentionDesc retention={account.retention} />
+              {!canSetRetention && (
+                <p className="unavailable">Changing retention is not available yet.</p>
+              )}
             </div>
           </div>
         </section>
@@ -534,8 +555,9 @@ export function AccountScreen({
                     The export didn&rsquo;t finish — request it again.
                   </p>
                 )}
+                {!canExport && <p className="unavailable">Exporting is not available yet.</p>}
               </div>
-              <Button variant="secondary" disabled={pending} onClick={requestBundle}>
+              <Button variant="secondary" disabled={pending || !canExport} onClick={requestBundle}>
                 <Icon name="download" size={15} /> Request bundle
               </Button>
             </div>
@@ -598,8 +620,12 @@ export function AccountScreen({
                   </span>
                 </div>
               )}
+              {!canErase && (
+                <p className="unavailable">Deleting your account is not available yet.</p>
+              )}
               <Button
                 className="btn-danger"
+                disabled={!canErase}
                 onClick={() => {
                   setDeleteTyped("");
                   setDialog("delete");

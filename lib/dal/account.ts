@@ -90,13 +90,13 @@ export async function grantConsent(
   return toAccountInfo(zGrantConsentV1AccountConsentsPostResponse.parse(data));
 }
 
-/** Revoke one purpose (D4: stops processing, deletes nothing). 204 on success. */
+/** Revoke one purpose (D4: stops processing, deletes nothing). Only a 204 is a revoke. */
 export async function revokeConsent(purpose: ConsentPurpose): Promise<void> {
   const { error, response } = await revokeConsentV1AccountConsentsPurposeDelete({
     path: { purpose },
     ...toAuthOptions(await backendAuth()),
   });
-  if (error) throw toBackendError(error, response);
+  if (error || response?.status !== 204) throw toBackendError(error, response);
 }
 
 /** Set the retention mode (D8). Returns the updated account. */
@@ -121,10 +121,10 @@ export async function requestExport(): Promise<{ runId: string }> {
 
 /**
  * Synchronous erasure (D5): the backend deletes objects, then the user row — the
- * cascade is the crypto-shred. 204 on success; the CALLER then removes the Clerk
- * identity client-side and signs out.
+ * cascade is the crypto-shred. The CALLER then removes the Clerk identity, which cannot
+ * be undone, so nothing but a literal 204 may count as erased.
  */
 export async function eraseAccount(): Promise<void> {
   const { error, response } = await eraseAccountV1AccountDelete(toAuthOptions(await backendAuth()));
-  if (error) throw toBackendError(error, response);
+  if (error || response?.status !== 204) throw toBackendError(error, response);
 }

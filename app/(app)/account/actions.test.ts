@@ -53,7 +53,7 @@ describe("updateConsentAction", () => {
     const result = await updateConsentAction({ purpose: "art9_inference", grant: false });
 
     expect(deleted).toBe("art9_inference");
-    expect(result).toMatchObject({ ok: true, live: true, account: { retention: "discard" } });
+    expect(result).toMatchObject({ ok: true, account: { retention: "discard" } });
   });
 
   it("grants with the shown policy version; refuses a version this build has no text for", async () => {
@@ -87,11 +87,11 @@ describe("updateConsentAction", () => {
     ).resolves.toEqual({ ok: false, code: "stale_policy" });
   });
 
-  it("501 is the demo acknowledgement; a network failure is an error", async () => {
+  it("a 501 or a network failure is never reported as a revoke", async () => {
     server.use(http.delete(`${BASE}/v1/account/consents/:purpose`, stub501));
     await expect(updateConsentAction({ purpose: "decoy", grant: false })).resolves.toEqual({
-      ok: true,
-      live: false,
+      ok: false,
+      code: "unavailable",
     });
 
     server.use(http.delete(`${BASE}/v1/account/consents/:purpose`, () => HttpResponse.error()));
@@ -120,14 +120,14 @@ describe("updateRetentionAction", () => {
     );
     const result = await updateRetentionAction({ retention: "discard" });
     expect(body).toEqual({ retention: "discard" });
-    expect(result).toMatchObject({ ok: true, live: true, account: { retention: "discard" } });
+    expect(result).toMatchObject({ ok: true, account: { retention: "discard" } });
   });
 
-  it("501 → demo acknowledgement; bad input → error; network failure → error", async () => {
+  it("501 → unavailable (nothing stored); bad input → error; network failure → error", async () => {
     server.use(http.put(`${BASE}/v1/account/retention`, stub501));
     await expect(updateRetentionAction({ retention: "discard" })).resolves.toEqual({
-      ok: true,
-      live: false,
+      ok: false,
+      code: "unavailable",
     });
     await expect(updateRetentionAction({ retention: "forever" })).resolves.toEqual({
       ok: false,
@@ -153,14 +153,13 @@ describe("requestExportAction", () => {
     );
     await expect(requestExportAction()).resolves.toEqual({
       ok: true,
-      live: true,
       runId: "11111111-1111-4111-8111-111111111111",
     });
   });
 
-  it("501 → demo acknowledgement without a run id; network failure → error", async () => {
+  it("501 → unavailable; network failure → error", async () => {
     server.use(http.post(`${BASE}/v1/account/export`, stub501));
-    await expect(requestExportAction()).resolves.toEqual({ ok: true, live: false });
+    await expect(requestExportAction()).resolves.toEqual({ ok: false, code: "unavailable" });
     server.use(http.post(`${BASE}/v1/account/export`, () => HttpResponse.error()));
     await expect(requestExportAction()).resolves.toEqual({ ok: false, code: "error" });
   });
@@ -191,23 +190,20 @@ describe("exportRunStatusAction", () => {
   });
 });
 
-describe("eraseAccountAction", () => {
-  it("returns live:true on the backend's 204 (the caller then removes the identity)", async () => {
+describe("eraseAccountAction (ok:true is what lets the caller remove the sign-in)", () => {
+  it("reports success on the backend's 204", async () => {
     server.use(http.delete(`${BASE}/v1/account`, () => new HttpResponse(null, { status: 204 })));
-    await expect(eraseAccountAction()).resolves.toEqual({ ok: true, live: true });
+    await expect(eraseAccountAction()).resolves.toEqual({ ok: true });
   });
 
-  it("501 → demo acknowledgement (the caller must NOT touch the identity)", async () => {
-    server.use(http.delete(`${BASE}/v1/account`, stub501));
-    await expect(eraseAccountAction()).resolves.toEqual({ ok: true, live: false });
-  });
-
-  it("a real failure reports an error — nothing was removed", async () => {
-    server.use(
-      http.delete(`${BASE}/v1/account`, () =>
-        HttpResponse.json({ type: "about:blank", title: "Boom", status: 500 }, { status: 500 }),
-      ),
-    );
-    await expect(eraseAccountAction()).resolves.toEqual({ ok: false, code: "error" });
+  it.each([
+    ["501 (not built)", stub501, "unavailable"],
+    ["500", () => new HttpResponse(null, { status: 500 }), "error"],
+    ["200 without a confirmation", () => HttpResponse.json({}), "error"],
+    ["202 (accepted, not done)", () => new HttpResponse(null, { status: 202 }), "error"],
+    ["a dropped connection", () => HttpResponse.error(), "error"],
+  ])("never reports success on %s", async (_name, respond, code) => {
+    server.use(http.delete(`${BASE}/v1/account`, respond));
+    await expect(eraseAccountAction()).resolves.toEqual({ ok: false, code });
   });
 });

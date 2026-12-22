@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { Capabilities } from "@/lib/capabilities";
 import { CONNECTED_ACCOUNTS } from "@/lib/fixtures/account";
 import type { AccountInfo } from "@/lib/schemas/account";
 import { axe } from "@/test/axe";
@@ -55,6 +56,9 @@ vi.mock("@clerk/nextjs", () => ({
 
 import { AccountScreen, DELETE_PHRASE } from "./account-screen";
 
+const RUN_ID = "11111111-1111-4111-8111-111111111111";
+const ALL_BUILT = { upload: true, erasure: true, retention: true, export: true };
+
 const ACCOUNT: AccountInfo = {
   selfAudit: { granted: true, grantedAt: "2026-06-25T09:00:00Z", policyVersion: "2026-10-11" },
   art9: { granted: true, grantedAt: "2026-06-25T09:00:00Z", policyVersion: "2026-10-11" },
@@ -67,22 +71,27 @@ const ACCOUNT: AccountInfo = {
 beforeEach(() => {
   vi.clearAllMocks();
   clerkState.user = { delete: deleteUser };
-  updateConsentAction.mockResolvedValue({ ok: true, live: true });
-  updateRetentionAction.mockResolvedValue({ ok: true, live: true });
-  requestExportAction.mockResolvedValue({ ok: true, live: true, runId: undefined });
+  updateConsentAction.mockResolvedValue({ ok: true });
+  updateRetentionAction.mockResolvedValue({
+    ok: true,
+    account: { ...ACCOUNT, retention: "discard" },
+  });
+  requestExportAction.mockResolvedValue({ ok: true, runId: RUN_ID });
   exportRunStatusAction.mockResolvedValue({ ok: true, status: "queued" });
-  eraseAccountAction.mockResolvedValue({ ok: true, live: true });
+  eraseAccountAction.mockResolvedValue({ ok: true });
 });
 
 function renderScreen({
   overrides,
   live = true,
-}: { overrides?: Partial<AccountInfo>; live?: boolean } = {}) {
+  capabilities = ALL_BUILT,
+}: { overrides?: Partial<AccountInfo>; live?: boolean; capabilities?: Capabilities } = {}) {
   return render(
     <AccountScreen
       account={{ ...ACCOUNT, ...overrides }}
       connections={CONNECTED_ACCOUNTS}
       live={live}
+      capabilities={capabilities}
       exportPollMs={25}
     />,
   );
@@ -142,7 +151,7 @@ describe("AccountScreen (live)", () => {
   });
 
   it("a committed revoke whose re-read failed still flips the switch (never 'nothing changed')", async () => {
-    updateConsentAction.mockResolvedValueOnce({ ok: true, live: true }); // no account payload
+    updateConsentAction.mockResolvedValueOnce({ ok: true }); // no account payload
     const user = userEvent.setup();
     renderScreen();
     await user.click(screen.getByRole("switch", { name: /Special-category data/ }));
@@ -171,8 +180,7 @@ describe("AccountScreen (live)", () => {
     const user = userEvent.setup();
     requestExportAction.mockResolvedValueOnce({
       ok: true,
-      live: true,
-      runId: "11111111-1111-4111-8111-111111111111",
+      runId: RUN_ID,
     });
     exportRunStatusAction
       .mockResolvedValueOnce({ ok: true, status: "running" })
@@ -184,7 +192,7 @@ describe("AccountScreen (live)", () => {
     expect(screen.queryByRole("link", { name: /download it/ })).not.toBeInTheDocument();
 
     const link = await screen.findByRole("link", { name: /download it/ });
-    expect(link).toHaveAttribute("href", "/api/export/11111111-1111-4111-8111-111111111111");
+    expect(link).toHaveAttribute("href", `/api/export/${RUN_ID}`);
   });
 
   it("delete requires the TYPED phrase before the button arms (D5)", async () => {
@@ -211,6 +219,39 @@ describe("AccountScreen (live)", () => {
     const eraseOrder = eraseAccountAction.mock.invocationCallOrder[0];
     const clerkOrder = deleteUser.mock.invocationCallOrder[0];
     expect(eraseOrder).toBeLessThan(clerkOrder);
+  });
+
+  it.each(["unavailable", "error"] as const)(
+    "never removes the sign-in when the erasure is not confirmed (%s)",
+    async (code) => {
+      eraseAccountAction.mockResolvedValueOnce({ ok: false, code });
+      const user = userEvent.setup();
+      renderScreen();
+      await armDelete(user);
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(eraseAccountAction).toHaveBeenCalledOnce();
+      expect(deleteUser).not.toHaveBeenCalled();
+      expect(signOut).not.toHaveBeenCalled();
+    },
+  );
+
+  it("routes that are not built are disabled and say so", () => {
+    renderScreen({
+      capabilities: { upload: false, erasure: false, retention: false, export: false },
+    });
+    expect(screen.getByRole("button", { name: /Delete account/ })).toBeDisabled();
+    expect(screen.getByText("Deleting your account is not available yet.")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Process, then discard" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Request bundle/ })).toBeDisabled();
+  });
+
+  it("a retention change that was not stored leaves the setting as it was", async () => {
+    updateRetentionAction.mockResolvedValueOnce({ ok: false, code: "unavailable" });
+    const user = userEvent.setup();
+    renderScreen();
+    await user.click(screen.getByRole("radio", { name: "Process, then discard" }));
+    await waitFor(() => expect(updateRetentionAction).toHaveBeenCalledOnce());
+    expect(screen.getByRole("radio", { name: "Retain, encrypted" })).toBeChecked();
   });
 
   it("refuses to START an erasure when the Clerk user isn't available (no orphaned identity)", async () => {

@@ -17,17 +17,19 @@ import { consentPurposeSchema, retentionSchema, type AccountInfo } from "@/lib/s
 
 /**
  * Server Actions for the Account screen (F3). Untrusted client input is validated
- * here; authentication happens inside the DAL on every call. Demo acknowledgements
- * happen ONLY on a documented 501 (route not implemented — pre-W1/W3/W4/W5);
- * a network failure against a live backend is an error, never a success.
+ * here; authentication happens inside the DAL on every call. Demo mode never calls these.
+ * Success means the backend confirmed it: a 501 is "unavailable" (the route is not built
+ * yet, so nothing happened) and everything else is an error.
  */
 
-export type AccountActionResult =
-  | { ok: true; live: boolean; account?: AccountInfo }
-  | { ok: false; code: "stale_policy" | "error" };
+type Failure = { ok: false; code: "unavailable" | "error" };
 
-function isStubEra(error: unknown): boolean {
-  return error instanceof BackendError && error.status === 501;
+export type AccountActionResult =
+  { ok: true; account?: AccountInfo } | Failure | { ok: false; code: "stale_policy" };
+
+function toFailure(error: unknown): Failure {
+  const notBuilt = error instanceof BackendError && error.status === 501;
+  return { ok: false, code: notBuilt ? "unavailable" : "error" };
 }
 
 const consentInputSchema = z.object({
@@ -50,19 +52,18 @@ export async function updateConsentAction(input: unknown): Promise<AccountAction
       }
       const result = await grantConsent(purpose, policyVersion);
       if (result === "stale_policy") return { ok: false, code: "stale_policy" };
-      return { ok: true, live: true, account: result };
+      return { ok: true, account: result };
     }
     await revokeConsent(purpose);
   } catch (error) {
-    if (isStubEra(error)) return { ok: true, live: false };
-    return { ok: false, code: "error" };
+    return toFailure(error);
   }
   // The revoke COMMITTED (204). A failed re-read must not be reported as "nothing
   // changed" — return success without the account and let the UI reflect the revoke.
   try {
-    return { ok: true, live: true, account: await getAccount() };
+    return { ok: true, account: await getAccount() };
   } catch {
-    return { ok: true, live: true };
+    return { ok: true };
   }
 }
 
@@ -72,23 +73,20 @@ export async function updateRetentionAction(input: unknown): Promise<AccountActi
   const parsed = retentionInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, code: "error" };
   try {
-    return { ok: true, live: true, account: await setRetention(parsed.data.retention) };
+    return { ok: true, account: await setRetention(parsed.data.retention) };
   } catch (error) {
-    if (isStubEra(error)) return { ok: true, live: false };
-    return { ok: false, code: "error" };
+    return toFailure(error);
   }
 }
 
-export type ExportActionResult =
-  { ok: true; live: boolean; runId?: string } | { ok: false; code: "error" };
+export type ExportActionResult = { ok: true; runId: string } | Failure;
 
 export async function requestExportAction(): Promise<ExportActionResult> {
   try {
     const { runId } = await requestExport();
-    return { ok: true, live: true, runId };
+    return { ok: true, runId };
   } catch (error) {
-    if (isStubEra(error)) return { ok: true, live: false };
-    return { ok: false, code: "error" };
+    return toFailure(error);
   }
 }
 
@@ -106,20 +104,19 @@ export async function exportRunStatusAction(input: unknown): Promise<ExportStatu
   }
 }
 
-export type EraseActionResult = { ok: true; live: boolean } | { ok: false; code: "error" };
+export type EraseActionResult = { ok: true } | Failure;
 
 /**
  * D5 step 1: the backend's synchronous erasure (objects → rows → DEK cascade = the
- * crypto-shred). The CLIENT performs step 2 (Clerk identity deletion + sign-out) only
- * when this returns live:true — a demo acknowledgement must never remove a real
- * sign-in identity.
+ * crypto-shred). The CLIENT performs step 2 (Clerk identity deletion + sign-out) only on
+ * `ok: true`, which means the backend answered 204. Removing the sign-in while the data is
+ * still there would leave data nobody can reach or delete.
  */
 export async function eraseAccountAction(): Promise<EraseActionResult> {
   try {
     await eraseAccount();
-    return { ok: true, live: true };
+    return { ok: true };
   } catch (error) {
-    if (isStubEra(error)) return { ok: true, live: false };
-    return { ok: false, code: "error" };
+    return toFailure(error);
   }
 }
