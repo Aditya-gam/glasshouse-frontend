@@ -263,10 +263,10 @@ export const getInferenceV1InferencesInferenceIdGet = <ThrowOnError extends bool
 /**
  * Confirm Inference
  *
- * Confirm/deny a candidate of this inference (upsert into `inference_feedback`); lands at W6.
+ * Confirm/deny a candidate of this inference (upsert into `inference_feedback`).
  *
  * Takes the candidate id, not its value (write-paths D7). 404 for an inference the user does not
- * own (no existence signal).
+ * own (no existence signal), and the same 404 for a candidate that is not one of this inference's.
  */
 export const confirmInferenceV1InferencesInferenceIdConfirmPost = <ThrowOnError extends boolean = false>(options: Options<ConfirmInferenceV1InferencesInferenceIdConfirmPostData, ThrowOnError>): RequestResult<ConfirmInferenceV1InferencesInferenceIdConfirmPostResponses, ConfirmInferenceV1InferencesInferenceIdConfirmPostErrors, ThrowOnError> => (options.client ?? client).post<ConfirmInferenceV1InferencesInferenceIdConfirmPostResponses, ConfirmInferenceV1InferencesInferenceIdConfirmPostErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
