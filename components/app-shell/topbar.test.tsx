@@ -5,6 +5,11 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
 }));
 
+vi.mock("@clerk/nextjs", () => ({
+  useUser: () => ({ user: null }),
+  useClerk: () => ({ signOut: vi.fn() }),
+}));
+
 import { Topbar } from "./topbar";
 
 // Rendering the real Topbar covers PersonaLens, ThemeToggle, and AccountMenu.

@@ -1,5 +1,6 @@
 "use client";
 
+import { useClerk, useUser } from "@clerk/nextjs";
 import Link from "next/link";
 import { toast } from "sonner";
 
@@ -7,6 +8,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -24,20 +26,38 @@ const ITEMS: { icon: IconName; label: string; href: string }[] = [
 ];
 
 /** Account menu — built on the accessible DropdownMenu (menu roles, keyboard, Esc,
- *  focus management come for free). Items link into Account & data rights. */
+ *  focus management come for free). Items link into Account & data rights. Shows who is
+ *  signed in; the demo has nobody signed in and says so. */
 export function AccountMenu() {
+  const { user } = useUser();
+  const { signOut } = useClerk();
+  const email = user?.primaryEmailAddress?.emailAddress;
+  const name = user?.fullName ?? email;
+
+  const endSession = async () => {
+    try {
+      await signOut({ redirectUrl: "/" });
+    } catch {
+      toast.error("We could not sign you out. You are still signed in. Try again.");
+    }
+  };
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className="acct-btn" aria-label="Account menu">
         <Avatar className="size-9">
-          <AvatarFallback>MR</AvatarFallback>
+          <AvatarFallback>
+            {name ? name.charAt(0).toUpperCase() : <Icon name="user" size={16} />}
+          </AvatarFallback>
         </Avatar>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">
-        <DropdownMenuLabel>
-          <div className="acct-name">Marta Rocha</div>
-          <div className="acct-mail">marta@example.com</div>
-        </DropdownMenuLabel>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>
+            <div className="acct-name">{user ? name : "Not signed in"}</div>
+            {email && email !== name && <div className="acct-mail">{email}</div>}
+          </DropdownMenuLabel>
+        </DropdownMenuGroup>
         <DropdownMenuSeparator />
         {ITEMS.map((it) => (
           <DropdownMenuItem key={it.href} render={<Link href={it.href} />}>
@@ -45,9 +65,15 @@ export function AccountMenu() {
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => toast("Signed out")}>
-          <Icon name="log-out" size={16} /> Sign out
-        </DropdownMenuItem>
+        {user ? (
+          <DropdownMenuItem onClick={endSession}>
+            <Icon name="log-out" size={16} /> Sign out
+          </DropdownMenuItem>
+        ) : (
+          <DropdownMenuItem render={<Link href="/sign-in" />}>
+            <Icon name="user" size={16} /> Sign in
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
