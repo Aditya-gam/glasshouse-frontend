@@ -86,6 +86,8 @@ export function Consent({ headingRef, policy, consents, toggle }: ConsentProps) 
       <dl className="kv">
         <Kv k="Purpose">{policy.kv.purpose}</Kv>
         <Kv k="Data">{policy.kv.data}</Kv>
+        {policy.kv.recipients && <Kv k="Shared with">{policy.kv.recipients}</Kv>}
+        {policy.kv.retention && <Kv k="Kept for">{policy.kv.retention}</Kv>}
         <Kv k="Withdraw">{policy.kv.withdraw}</Kv>
       </dl>
       <fieldset className="consents">
