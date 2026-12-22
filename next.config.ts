@@ -25,6 +25,12 @@ const nextConfig: NextConfig = {
   // The dev-overlay indicator is focusable in Next 16.3+, stealing the first Tab stop from the
   // skip link and breaking keyboard-order tests (dev/CI run against `next dev`). Dev-only UI.
   devIndicators: false,
+  experimental: {
+    // Next cuts a longer request body short without an error (10 MB by default), and the backend
+    // then calls the upload unreadable. Keep this above the backend's cap (50 MB plus the form
+    // around the files), so an upload that is too big still reaches that cap and is refused as such.
+    proxyClientMaxBodySize: "51mb",
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

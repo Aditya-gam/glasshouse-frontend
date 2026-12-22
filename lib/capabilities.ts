@@ -11,7 +11,7 @@ export interface Capabilities {
 }
 
 export const CAPABILITIES: Capabilities = {
-  upload: false,
+  upload: true,
   erasure: false,
   retention: false,
   export: false,

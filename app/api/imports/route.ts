@@ -42,12 +42,14 @@ export async function POST(request: Request): Promise<Response> {
     return new Response("Upload unavailable", { status: 502 });
   }
 
-  // Pass the backend's verdict through (202 accepted, 4xx refusals, 501 stub era).
+  // Pass the backend's verdict through (202 accepted, 4xx refusals, 503 with when to retry).
+  const retryAfter = upstream.headers.get("Retry-After");
   return new Response(upstream.body, {
     status: upstream.status,
     headers: {
       "Content-Type": upstream.headers.get("Content-Type") ?? "application/json",
       "Cache-Control": "no-store",
+      ...(retryAfter ? { "Retry-After": retryAfter } : {}),
     },
   });
 }

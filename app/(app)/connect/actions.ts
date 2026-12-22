@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 
-import { listImports } from "@/lib/dal/imports";
+import { listImports, type ImportHistoryPage } from "@/lib/dal/imports";
 import { BackendError } from "@/lib/dal/backend";
 import { readRun } from "@/lib/dal/runs";
 
@@ -39,10 +39,23 @@ export async function importSummaryAction(input: unknown): Promise<ImportSummary
   const parsed = runInput.safeParse(input);
   if (!parsed.success) return { ok: false };
   try {
-    const imports = await listImports();
-    const row = imports.find((item) => item.runId === parsed.data.runId);
+    const { items } = await listImports(); // newest first, so this run is on the first page
+    const row = items.find((item) => item.runId === parsed.data.runId);
     if (!row || row.keptCount == null || row.droppedCount == null) return { ok: false };
     return { ok: true, kept: row.keptCount, dropped: row.droppedCount };
+  } catch {
+    return { ok: false };
+  }
+}
+
+export type ImportHistoryResult = { ok: true; page: ImportHistoryPage } | { ok: false };
+
+/** The next page of the import history. The cursor is opaque: the backend rejects a forged one. */
+export async function importHistoryAction(input: unknown): Promise<ImportHistoryResult> {
+  const parsed = z.object({ cursor: z.string().min(1).max(500) }).safeParse(input);
+  if (!parsed.success) return { ok: false };
+  try {
+    return { ok: true, page: await listImports({ cursor: parsed.data.cursor }) };
   } catch {
     return { ok: false };
   }

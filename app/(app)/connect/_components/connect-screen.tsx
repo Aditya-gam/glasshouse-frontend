@@ -1,22 +1,28 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { SetupSteps } from "@/components/app-shell/setup-steps";
 import { Topbar } from "@/components/app-shell/topbar";
 import { EmptyState } from "@/components/states/empty-state";
-import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/states/error-state";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
+import type { ImportHistoryPage } from "@/lib/dal/imports";
 import { extractAnyExport } from "@/lib/extract/detect";
-import type { ExportPlatform } from "@/lib/extract/extract";
+import type { ExportPlatform, ExtractedMember } from "@/lib/extract/extract";
 import { ALL_SOURCES, OAUTH_SOURCES, UPLOAD_SOURCES, type Source } from "@/lib/fixtures/sources";
 
+import { startAuditAction } from "../../dashboard/actions";
 import { importSummaryAction, ingestionStatusAction } from "../actions";
 import { ConnectError } from "./connect-error";
+import { ImportHistory } from "./import-history";
 import { ImportRun } from "./import-run";
 import { SourceCard } from "./source-card";
+import { UPLOAD_UNCONFIRMED, uploadProblem, type UploadProblem } from "./upload-refusal";
 
 import "../connect.css";
 
@@ -39,6 +45,8 @@ type Upload =
   | { kind: "uploading"; platform: ExportPlatform }
   | { kind: "ingesting"; platform: ExportPlatform; runId: string; polls: number }
   | { kind: "error"; title: string; message: string }
+  /** The upload itself was not accepted (or we never heard back). */
+  | { kind: "refused"; problem: UploadProblem }
   | { kind: "nothingKept"; dropped: number };
 
 const IMPORT_DURATION_MS = 2200;
@@ -51,6 +59,21 @@ const PLATFORM_NAMES: Record<ExportPlatform, string> = {
   reddit: "Reddit export",
   x: "X archive",
 };
+
+/** An extracted export, kept so that "Try again" can send it without choosing the file again. */
+interface PreparedUpload {
+  platform: ExportPlatform;
+  files: ExtractedMember[];
+  /** Idempotency-Key: one per chosen file, so a repeated send is never a second import. */
+  key: string;
+}
+
+/** An import that was still running when the page loaded, so it can be followed again. */
+function unfinishedImport(history: ImportHistoryPage | undefined): Upload | null {
+  const item = history?.items.find(({ status }) => status === "queued" || status === "running");
+  if (!item?.runId || (item.platform !== "reddit" && item.platform !== "x")) return null;
+  return { kind: "ingesting", platform: item.platform, runId: item.runId, polls: 0 };
+}
 
 /** The fixture source a demo acknowledgement simulates for each platform. */
 function demoSourceFor(platform: ExportPlatform): Source {
@@ -67,6 +90,10 @@ interface ConnectScreenProps {
   live?: boolean;
   /** Whether the backend accepts uploads yet. Not consulted in the demo, which sends none. */
   uploadAvailable?: boolean;
+  /** Whether retention can be changed yet (in Account). */
+  retentionAvailable?: boolean;
+  /** The newest imports; absent in the demo. */
+  history?: ImportHistoryPage;
   /** Ingestion poll interval / cap; overridden only by tests. */
   ingestPollMs?: number;
   ingestMaxPolls?: number;
@@ -75,13 +102,19 @@ interface ConnectScreenProps {
 export function ConnectScreen({
   live = false,
   uploadAvailable = true,
+  retentionAvailable = false,
+  history,
   ingestPollMs = INGEST_POLL_MS,
   ingestMaxPolls = INGEST_POLL_MAX,
 }: ConnectScreenProps) {
   const router = useRouter();
   const [sources, setSources] = useState<ImportedSource[]>([]);
   const [job, setJob] = useState<Job | null>(null);
-  const [upload, setUpload] = useState<Upload | null>(null);
+  const [upload, setUpload] = useState<Upload | null>(() => unfinishedImport(history));
+  const [prepared, setPrepared] = useState<PreparedUpload | null>(null);
+  const [auditKey] = useState(() => crypto.randomUUID());
+  const [auditError, setAuditError] = useState<"consent" | "error" | null>(null);
+  const [startingAudit, startAudit] = useTransition();
   const [retention, setRetention] = useState<RetentionChoice>("retain");
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const progressRef = useRef(0);
@@ -110,7 +143,7 @@ export function ConnectScreen({
         setUpload({
           kind: "error",
           title: "The import is taking too long",
-          message: "The ingestion run didn't finish — check back on the dashboard, or try again.",
+          message: "It is still running. Its result appears under “Your imports” on this page.",
         });
         return;
       }
@@ -122,7 +155,7 @@ export function ConnectScreen({
             kind: "error",
             title: "We lost track of the import",
             message:
-              "The ingestion run can't be read any more. Check the dashboard, or try the upload again.",
+              "Its progress can't be read any more. Check “Your imports” on this page before you upload again.",
           });
           return;
         }
@@ -137,6 +170,7 @@ export function ConnectScreen({
           setUpload({ kind: "ingesting", platform, runId, polls: polls + 1 });
           return;
         }
+        router.refresh(); // the history below now has this import's counts
         if (summary.kept === 0) {
           setUpload({ kind: "nothingKept", dropped: summary.dropped });
           return;
@@ -159,19 +193,28 @@ export function ConnectScreen({
       } else if (result.status === "failed") {
         setUpload({
           kind: "error",
-          title: "The import failed",
-          message: "The ingestion run failed on our side — nothing was kept. Try the upload again.",
+          title: "The import did not finish",
+          message:
+            "Nothing from it was kept. Choose the export again. If it fails again, download a new copy of the export.",
         });
+        router.refresh();
+      } else if (result.status === "canceled") {
+        setUpload({
+          kind: "error",
+          title: "The import was canceled",
+          message: "Nothing from it was kept.",
+        });
+        router.refresh();
       } else {
         setUpload({ kind: "ingesting", platform, runId, polls: polls + 1 });
       }
     }, ingestPollMs);
     return () => clearTimeout(timer);
-  }, [upload, ingestPollMs, ingestMaxPolls]);
+  }, [upload, ingestPollMs, ingestMaxPolls, router]);
 
   const importedIds = new Set(sources.map((s) => s.id));
   const busy =
-    job !== null || (upload !== null && upload.kind !== "error" && upload.kind !== "nothingKept");
+    job !== null || (upload !== null && !["error", "refused", "nothingKept"].includes(upload.kind));
 
   /** The M5.5 fixture simulation — kept for sources that have no backend yet (OAuth
    *  is M6; Takeout/photos are M4). Every completion says it stored nothing. */
@@ -223,11 +266,22 @@ export function ConnectScreen({
       startSim({ ...demoSourceFor(outcome.platform), id: `demo-${crypto.randomUUID()}` });
       return;
     }
-    setUpload({ kind: "uploading", platform: outcome.platform });
+    const next: PreparedUpload = {
+      platform: outcome.platform,
+      files: outcome.files,
+      key: crypto.randomUUID(),
+    };
+    setPrepared(next);
+    await send(next, seq);
+  }
+
+  /** Send a prepared export. `seq` ends this call when the user cancels or starts another. */
+  async function send({ platform, files, key }: PreparedUpload, seq: number) {
+    setUpload({ kind: "uploading", platform });
 
     const form = new FormData();
-    form.append("platform", outcome.platform);
-    for (const member of outcome.files) form.append("files", member.data, member.name);
+    form.append("platform", platform);
+    for (const member of files) form.append("files", member.data, member.name);
 
     const controller = new AbortController();
     abortRef.current = controller;
@@ -236,54 +290,55 @@ export function ConnectScreen({
       response = await fetch("/api/imports", {
         method: "POST",
         body: form,
-        headers: { "Idempotency-Key": crypto.randomUUID() },
+        headers: { "Idempotency-Key": key },
         signal: controller.signal,
       });
     } catch {
       if (seq !== uploadSeq.current) return; // aborted by cancel
-      setUpload({
-        kind: "error",
-        title: "Upload failed",
-        message:
-          "The upload didn't reach us — nothing was imported. Check your connection and try again.",
-      });
+      setUpload({ kind: "refused", problem: UPLOAD_UNCONFIRMED });
       return;
     }
     if (seq !== uploadSeq.current) return; // cancelled while uploading
 
-    if (response.status === 501) {
+    if (response.status !== 202) {
       setUpload({
-        kind: "error",
-        title: "Uploading is not available yet",
-        message: "Nothing was imported.",
+        kind: "refused",
+        problem: uploadProblem(response.status, response.headers.get("Retry-After")),
       });
       return;
     }
-    if (response.status === 202) {
-      const body = (await response.json().catch(() => null)) as { run_id?: string } | null;
-      if (seq !== uploadSeq.current) return;
-      if (body?.run_id) {
-        setUpload({ kind: "ingesting", platform: outcome.platform, runId: body.run_id, polls: 0 });
-      } else {
-        // Accepted but untrackable — never claim nothing was imported.
-        setUpload({
-          kind: "error",
-          title: "Upload accepted, but we lost track of it",
-          message:
-            "The import was accepted and will be processed — we just couldn't follow its progress here. Check back on the dashboard.",
-        });
-      }
+    const body = (await response.json().catch(() => null)) as { run_id?: string } | null;
+    if (seq !== uploadSeq.current) return;
+    if (body?.run_id) {
+      setUpload({ kind: "ingesting", platform, runId: body.run_id, polls: 0 });
+    } else {
+      // Accepted but untrackable — never claim nothing was imported.
+      setUpload({
+        kind: "error",
+        title: "Upload accepted, but we lost track of it",
+        message:
+          "The import was accepted and will be processed. Its result appears under “Your imports” on this page.",
+      });
+      router.refresh();
+    }
+  }
+
+  function resend() {
+    if (prepared) void send(prepared, ++uploadSeq.current);
+  }
+
+  function runAudit() {
+    if (!live) {
+      router.push("/dashboard?state=loading");
       return;
     }
-    setUpload({
-      kind: "error",
-      title: response.status === 401 ? "Your session expired" : "Upload refused",
-      message:
-        response.status === 401
-          ? "Sign in again, then retry the upload — the file itself is fine."
-          : response.status === 413
-            ? "The upload is over the size limit — nothing was imported."
-            : "The upload was refused — nothing was imported. Try again, or re-download the export.",
+    startAudit(async () => {
+      const result = await startAuditAction({ key: auditKey }).catch(() => ({
+        ok: false as const,
+        code: "error" as const,
+      }));
+      if (result.ok) router.push(`/dashboard?run=${result.runId}`);
+      else setAuditError(result.code);
     });
   }
 
@@ -301,8 +356,10 @@ export function ConnectScreen({
   const keptPct = total ? (keptTotal / total) * 100 : 0;
   const hasDemoSources = sources.some((s) => s.demo);
 
-  const showImported = sources.length > 0 && !job && upload === null;
-  const showEmpty = sources.length === 0 && !job && upload === null;
+  const hasImported =
+    sources.length > 0 || (history?.items.some((item) => (item.keptCount ?? 0) > 0) ?? false);
+  const showImported = hasImported && !job && upload === null;
+  const showEmpty = !hasImported && !job && upload === null;
 
   const liveStageProgress =
     upload?.kind === "ingesting" ? Math.min(85, 20 + upload.polls * 12) : 10;
@@ -431,7 +488,34 @@ export function ConnectScreen({
             />
           </div>
         )}
-        {upload && upload.kind !== "error" && upload.kind !== "nothingKept" && (
+        {upload?.kind === "refused" && (
+          <div className="mt-6">
+            {/* ErrorState's title is an h3; keep the heading order h1 → h2 → h3. */}
+            <h2 className="sr-only">Upload problem</h2>
+            <ErrorState
+              title={upload.problem.title}
+              message={upload.problem.message}
+              onRetry={
+                upload.problem.remedy === "resend"
+                  ? resend
+                  : upload.problem.remedy === "choose"
+                    ? () => setUpload(null)
+                    : undefined
+              }
+              retryLabel={upload.problem.remedy === "resend" ? "Try again" : "Choose another file"}
+            />
+            {upload.problem.remedy === "consent" && (
+              <div className="state-actions">
+                <Link href="/onboarding" className={buttonVariants()}>
+                  Review consent
+                </Link>
+              </div>
+            )}
+          </div>
+        )}
+        {(upload?.kind === "extracting" ||
+          upload?.kind === "uploading" ||
+          upload?.kind === "ingesting") && (
           <div className="mt-6">
             <ImportRun
               job={{
@@ -479,126 +563,158 @@ export function ConnectScreen({
 
         {showImported && (
           <div className="imported">
-            <div className="src-chips">
-              {sources.map((s) => (
-                <span className="src-chip" key={s.id}>
-                  <Icon name="check" size={14} stroke={2.5} /> <b>{s.name}</b>
-                  <span className="chip-meta">
-                    · {s.kept} kept{s.demo ? " · demo" : ""}
-                  </span>
-                </span>
-              ))}
-              <button
-                type="button"
-                className="fmt-chip"
-                disabled={!!job || sources.length === ALL_SOURCES.length}
-                onClick={openFilePicker}
-              >
-                <Icon name="plus" size={15} /> Add another
-              </button>
-            </div>
+            {sources.length > 0 && (
+              <>
+                <div className="src-chips">
+                  {sources.map((s) => (
+                    <span className="src-chip" key={s.id}>
+                      <Icon name="check" size={14} stroke={2.5} /> <b>{s.name}</b>
+                      <span className="chip-meta">
+                        · {s.kept} kept{s.demo ? " · demo" : ""}
+                      </span>
+                    </span>
+                  ))}
+                  <button
+                    type="button"
+                    className="fmt-chip"
+                    disabled={uploadDisabled || (!live && sources.length === ALL_SOURCES.length)}
+                    onClick={openFilePicker}
+                  >
+                    <Icon name="plus" size={15} /> Add another
+                  </button>
+                </div>
 
-            <div className="kvd">
-              <div className="kvd-title">What we imported</div>
-              {hasDemoSources && (
-                <p className="kvd-demo-note" role="status">
-                  <Icon name="circle-minus" size={13} /> Counts include demo entries — demo imports
-                  stored nothing.
-                </p>
-              )}
-              <div className="kvd-stats">
-                <div className="kvd-stat kvd-kept">
-                  <span className="kvd-stat-ic">
-                    <Icon name="check" size={16} stroke={2.5} />
-                  </span>
-                  <div>
-                    <span className="kvd-num">{keptTotal}</span>{" "}
-                    <span className="kvd-stat-label">
-                      <b>your own items</b> kept
+                <div className="kvd">
+                  <div className="kvd-title">What we imported</div>
+                  {hasDemoSources && (
+                    <p className="kvd-demo-note" role="status">
+                      <Icon name="circle-minus" size={13} /> Counts include demo entries — demo
+                      imports stored nothing.
+                    </p>
+                  )}
+                  <div className="kvd-stats">
+                    <div className="kvd-stat kvd-kept">
+                      <span className="kvd-stat-ic">
+                        <Icon name="check" size={16} stroke={2.5} />
+                      </span>
+                      <div>
+                        <span className="kvd-num">{keptTotal}</span>{" "}
+                        <span className="kvd-stat-label">
+                          <b>your own items</b> kept
+                        </span>
+                      </div>
+                    </div>
+                    <div className="kvd-stat kvd-dropped">
+                      <span className="kvd-stat-ic">
+                        <Icon name="x" size={16} />
+                      </span>
+                      <div>
+                        <span className="kvd-num">{droppedTotal}</span>{" "}
+                        <span className="kvd-stat-label">
+                          <b>third-party items</b> dropped
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="kvd-bar">
+                    <div className="kvd-bar-kept" style={{ width: `${keptPct}%` }} />
+                    <div className="kvd-bar-dropped" style={{ width: `${100 - keptPct}%` }} />
+                  </div>
+                  <div className="kvd-legend">
+                    <span>
+                      <span className="kvd-dot kvd-dot--kept" /> Kept (yours)
+                    </span>
+                    <span>
+                      <span className="kvd-dot kvd-dot--dropped" /> Dropped (others’)
                     </span>
                   </div>
+                  <p className="kvd-note">
+                    We only keep data <b>you</b> created. Others’ replies, quotes, reposts, and
+                    people in your photos were dropped at import — they’re not yours to audit.
+                  </p>
                 </div>
-                <div className="kvd-stat kvd-dropped">
-                  <span className="kvd-stat-ic">
-                    <Icon name="x" size={16} />
-                  </span>
-                  <div>
-                    <span className="kvd-num">{droppedTotal}</span>{" "}
-                    <span className="kvd-stat-label">
-                      <b>third-party items</b> dropped
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <div className="kvd-bar">
-                <div className="kvd-bar-kept" style={{ width: `${keptPct}%` }} />
-                <div className="kvd-bar-dropped" style={{ width: `${100 - keptPct}%` }} />
-              </div>
-              <div className="kvd-legend">
-                <span>
-                  <span className="kvd-dot kvd-dot--kept" /> Kept (yours)
-                </span>
-                <span>
-                  <span className="kvd-dot kvd-dot--dropped" /> Dropped (others’)
-                </span>
-              </div>
-              <p className="kvd-note">
-                We only keep data <b>you</b> created. Others’ replies, quotes, reposts, and people
-                in your photos were dropped at import — they’re not yours to audit.
+
+                <hr className="imported-sep" />
+              </>
+            )}
+
+            {live ? (
+              <p className="ret-hint">
+                {retentionAvailable ? (
+                  <>
+                    How long we keep your data is set in{" "}
+                    <Link href="/account#retention">Account</Link>.
+                  </>
+                ) : (
+                  "Your imported data is kept encrypted. Changing how long we keep it is not available yet."
+                )}
               </p>
-            </div>
-
-            <hr className="imported-sep" />
-
-            <div className="ret-label">How should we hold your data?</div>
-            <p className="ret-hint">You can change this or erase everything anytime in Account.</p>
-            <div className="retention" role="radiogroup" aria-label="Data retention">
-              <label className="ret-card">
-                <input
-                  type="radio"
-                  name="retention"
-                  value="retain"
-                  checked={retention === "retain"}
-                  onChange={() => setRetention("retain")}
-                />
-                <div className="ret-head">
-                  <Icon name="lock" size={17} />
-                  <span className="ret-name">Retain, encrypted</span>
-                  <span className="ret-check">
-                    <Icon name="check" size={11} stroke={3} />
-                  </span>
-                </div>
-                <p className="ret-desc">
-                  Keep your imported data encrypted so you can re-run the audit and prove your
-                  before → after over time. Crypto-shred it anytime.
+            ) : (
+              <>
+                <div className="ret-label">How should we hold your data?</div>
+                <p className="ret-hint">
+                  You can change this or erase everything anytime in Account.
                 </p>
-              </label>
-              <label className="ret-card">
-                <input
-                  type="radio"
-                  name="retention"
-                  value="discard"
-                  checked={retention === "discard"}
-                  onChange={() => setRetention("discard")}
-                />
-                <div className="ret-head">
-                  <Icon name="trash-2" size={17} />
-                  <span className="ret-name">Process, then discard</span>
-                  <span className="ret-check">
-                    <Icon name="check" size={11} stroke={3} />
-                  </span>
+                <div className="retention" role="radiogroup" aria-label="Data retention">
+                  <label className="ret-card">
+                    <input
+                      type="radio"
+                      name="retention"
+                      value="retain"
+                      checked={retention === "retain"}
+                      onChange={() => setRetention("retain")}
+                    />
+                    <div className="ret-head">
+                      <Icon name="lock" size={17} />
+                      <span className="ret-name">Retain, encrypted</span>
+                      <span className="ret-check">
+                        <Icon name="check" size={11} stroke={3} />
+                      </span>
+                    </div>
+                    <p className="ret-desc">
+                      Keep your imported data encrypted so you can re-run the audit and prove your
+                      before → after over time. Crypto-shred it anytime.
+                    </p>
+                  </label>
+                  <label className="ret-card">
+                    <input
+                      type="radio"
+                      name="retention"
+                      value="discard"
+                      checked={retention === "discard"}
+                      onChange={() => setRetention("discard")}
+                    />
+                    <div className="ret-head">
+                      <Icon name="trash-2" size={17} />
+                      <span className="ret-name">Process, then discard</span>
+                      <span className="ret-check">
+                        <Icon name="check" size={11} stroke={3} />
+                      </span>
+                    </div>
+                    <p className="ret-desc">
+                      Analyze now and delete the raw data immediately after. We keep only the
+                      findings — not your content. Re-running later means importing again.
+                    </p>
+                  </label>
                 </div>
-                <p className="ret-desc">
-                  Analyze now and delete the raw data immediately after. We keep only the findings —
-                  not your content. Re-running later means importing again.
-                </p>
-              </label>
-            </div>
+              </>
+            )}
 
+            {auditError && (
+              <p className="unavailable" role="alert">
+                {auditError === "consent" ? (
+                  <>
+                    The audit needs the self-audit consent. Nothing was started.{" "}
+                    <Link href="/onboarding">Review consent</Link>
+                  </>
+                ) : (
+                  "We could not start the audit. Try again: it is not started twice."
+                )}
+              </p>
+            )}
             <div className="run-row">
-              {/* The audit run itself is wired in F5; this navigates the demo reveal. */}
-              <Button onClick={() => router.push("/dashboard?state=loading")}>
-                Run my audit <Icon name="arrow-right" size={15} />
+              <Button onClick={runAudit} disabled={startingAudit}>
+                {startingAudit ? "Starting…" : "Run my audit"} <Icon name="arrow-right" size={15} />
               </Button>
               <span className="run-note">
                 This starts the attack run on your own footprint. You’ll land on the reveal — what
@@ -613,6 +729,10 @@ export function ConnectScreen({
             Nothing imported yet — connect or upload above to begin. We’ll show you exactly what we
             keep.
           </div>
+        )}
+
+        {history && history.items.length > 0 && (
+          <ImportHistory key={history.items[0].id} first={history} />
         )}
       </main>
     </div>

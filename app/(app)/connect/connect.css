@@ -531,3 +531,33 @@
   font-size: 12.5px;
   color: var(--muted-foreground);
 }
+
+/* ---- Import history ---- */
+.history {
+  margin-top: 28px;
+}
+.history-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+}
+.history-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 11px 14px;
+  font-size: 13.5px;
+}
+.history-row + .history-row {
+  border-top: 1px solid var(--border);
+}
+.history-name {
+  font-weight: 500;
+}
+.history-day {
+  margin-left: auto;
+  color: var(--muted-foreground);
+}

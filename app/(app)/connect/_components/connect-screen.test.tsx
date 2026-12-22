@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DetectOutcome } from "@/lib/extract/detect";
 import { axe } from "@/test/axe";
 
+import type { StartAuditResult } from "../../dashboard/actions";
 import type { ImportSummaryResult, RunStatusResult } from "../actions";
 
 const { extractAnyExport, ingestionStatusAction, importSummaryAction } = vi.hoisted(() => ({
@@ -16,9 +17,12 @@ const { extractAnyExport, ingestionStatusAction, importSummaryAction } = vi.hois
 const { toastMock } = vi.hoisted(() => ({ toastMock: vi.fn() }));
 vi.mock("sonner", () => ({ toast: Object.assign(toastMock, { error: vi.fn() }) }));
 vi.mock("@/components/app-shell/topbar", () => ({ Topbar: () => null }));
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
+const { router, startAuditAction } = vi.hoisted(() => ({
+  router: { push: vi.fn(), refresh: vi.fn() },
+  startAuditAction: vi.fn<(input: unknown) => Promise<StartAuditResult>>(),
 }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("../../dashboard/actions", () => ({ startAuditAction }));
 vi.mock("@/lib/extract/detect", () => ({ extractAnyExport }));
 vi.mock("../actions", () => ({ ingestionStatusAction, importSummaryAction }));
 
@@ -92,13 +96,42 @@ describe("ConnectScreen — live upload path", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("501: says uploading is not available, and never shows sample counts", async () => {
-    fetchMock.mockResolvedValueOnce(new Response("not implemented", { status: 501 }));
+  it.each([
+    [400, null, "The upload took too long", "Try again"],
+    [401, null, "Your session expired", "Choose another file"],
+    [403, null, "Consent is needed first", null],
+    [413, null, "That export is too large", "Choose another file"],
+    [422, null, "We could not read that export", "Choose another file"],
+    [501, null, "Uploading is not available yet", "Choose another file"],
+    [502, null, "We could not confirm the upload", "Try again"],
+    [503, "10", "Another upload is still running", "Try again"],
+    [503, null, "Uploading is unavailable right now", "Try again"],
+  ])("refusal %s (Retry-After %s): %s", async (status, retryAfter, title, action) => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(null, { status, headers: retryAfter ? { "Retry-After": retryAfter } : {} }),
+    );
+    renderScreen();
+    await uploadFile(userEvent.setup());
+    expect(await screen.findByText(title)).toBeInTheDocument();
+    if (retryAfter) expect(screen.getByText(/Try again in 10 seconds/)).toBeInTheDocument();
+    if (action) expect(screen.getByRole("button", { name: action })).toBeInTheDocument();
+    else expect(screen.getByRole("link", { name: "Review consent" })).toBeInTheDocument();
+    expect(screen.queryByText(/What we imported/)).not.toBeInTheDocument();
+  });
+
+  it("trying again sends the same file under the same key, so it is never imported twice", async () => {
     const user = userEvent.setup();
+    fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     renderScreen();
     await uploadFile(user);
-    expect(await screen.findByText("Uploading is not available yet")).toBeInTheDocument();
-    expect(screen.queryByText(/What we imported/)).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("What we imported")).toBeInTheDocument();
+    const keys = fetchMock.mock.calls.map(
+      ([, init]) => (init?.headers as Record<string, string>)["Idempotency-Key"],
+    );
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBe(keys[1]);
+    expect(extractAnyExport).toHaveBeenCalledOnce();
   });
 
   it("live, before the routes exist: nothing can be connected or uploaded", async () => {
@@ -186,7 +219,7 @@ describe("ConnectScreen — live upload path", () => {
     renderScreen();
     await uploadFile(user);
 
-    expect(await screen.findByText("The import failed")).toBeInTheDocument();
+    expect(await screen.findByText("The import did not finish")).toBeInTheDocument();
     expect(screen.queryByText(/What we imported/)).not.toBeInTheDocument();
   });
 
@@ -198,15 +231,6 @@ describe("ConnectScreen — live upload path", () => {
 
     expect(await screen.findByText("Nothing of yours to keep")).toBeInTheDocument();
     expect(screen.getByText(/Nothing was stored/)).toBeInTheDocument();
-  });
-
-  it("over-cap refusal from the server (413) is reported honestly", async () => {
-    fetchMock.mockResolvedValueOnce(new Response("too large", { status: 413 }));
-    const user = userEvent.setup();
-    renderScreen();
-    await uploadFile(user);
-
-    expect(await screen.findByText(/over the size limit/)).toBeInTheDocument();
   });
 });
 
