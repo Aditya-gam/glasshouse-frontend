@@ -136,6 +136,13 @@
   line-height: 1.6;
   color: var(--foreground);
 }
+.ev-text--gone {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  color: var(--muted-foreground);
+}
 mark.span-proven {
   background: var(--accent);
   color: var(--accent-foreground);
@@ -445,57 +452,42 @@ mark.span-likely {
 .verify-actions button {
   flex: 1;
 }
+.verify-actions button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+  border-color: var(--accent-border);
+}
+.verify-actions button[aria-disabled="true"],
+.verify-retry[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: default;
+}
 .verify-result {
   display: flex;
   align-items: flex-start;
   gap: 9px;
+  margin: 11px 0 0;
   font-size: 13px;
   line-height: 1.5;
   padding: 11px 13px;
   border-radius: var(--radius-md);
+  background: var(--secondary);
+  color: var(--foreground);
 }
 .verify-result--ok {
   background: var(--success-soft);
   color: var(--success-foreground);
 }
-.verify-result--no {
-  background: var(--secondary);
-  color: var(--foreground);
+.verify-result--failed {
+  background: var(--warning-soft);
+  color: var(--warning-foreground);
 }
 .verify-result svg {
   flex: none;
   margin-top: 1px;
 }
-.verify-reasons {
-  margin-top: 11px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-}
-.reason-chip {
-  font-size: 12px;
-  padding: 5px 11px;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  color: var(--muted-foreground);
-  cursor: pointer;
-  transition:
-    background var(--duration-fast) var(--ease-standard),
-    color var(--duration-fast) var(--ease-standard);
-}
-.reason-chip:hover {
-  background: var(--secondary);
-  color: var(--foreground);
-}
-.reason-chip[aria-pressed="true"] {
-  background: var(--accent);
-  color: var(--accent-foreground);
-  border-color: var(--accent-border);
-}
-.reason-chip:focus-visible {
-  outline: none;
-  box-shadow: var(--shadow-focus);
+.verify-retry {
+  margin-top: 9px;
 }
 .verify-undo {
   margin-top: 9px;

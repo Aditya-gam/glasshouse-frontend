@@ -43,6 +43,23 @@ test("attribution shows a calibrated band and the verify deny flow works", async
   const notRight = page.getByRole("button", { name: /Not right/ });
   await notRight.click();
   await expect(page.getByText(/Recorded as not right/i)).toBeVisible();
+  // The answer can be changed.
+  await page.getByRole("button", { name: "Confirm" }).click();
+  await expect(page.getByText(/Recorded as right/i)).toBeVisible();
+  await expect(notRight).toHaveAttribute("aria-pressed", "false");
+});
+
+test("deleted content is a stated outcome on attribution and defend, not an error", async ({
+  page,
+}) => {
+  await page.goto("/attribute/location?state=discarded");
+  await expect(page.getByRole("heading", { name: "Original text deleted" })).toBeVisible();
+  await expect(page.getByText("Calibrated reliability").first()).toBeVisible(); // the finding stays
+  await page.goto("/defend/location?state=discarded");
+  await expect(page.getByRole("heading", { name: "Original text deleted" })).toBeVisible();
+  await expect(page.getByText(/Your exposure has not changed/)).toBeVisible(); // no false safety
+  await page.getByRole("link", { name: "Review retention in Account" }).click();
+  await expect(page).toHaveURL(/\/account#retention/);
 });
 
 test("defend: decoy off by default + advise-only CTAs (no platform write)", async ({ page }) => {

@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { Breadcrumb } from "@/components/app-shell/breadcrumb";
 import { Topbar } from "@/components/app-shell/topbar";
 import { useLens } from "@/components/app-shell/use-lens";
+import { DemoBanner } from "@/components/states/demo-banner";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -300,12 +301,7 @@ export function AccountScreen({
         <p className="account-sub">
           Everything we hold is yours to see, change, export, or erase. Nothing here is hidden.
         </p>
-        {!live && (
-          <p className="demo-banner" role="status">
-            <Icon name="circle-minus" size={14} /> Demo data — the backend isn&rsquo;t connected, so
-            nothing on this screen is stored or real.
-          </p>
-        )}
+        {!live && <DemoBanner />}
 
         {lens === "atrisk" && (
           <div className="sec safety-sec" id="safety" style={{ marginTop: "var(--space-6)" }}>

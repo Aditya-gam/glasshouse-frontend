@@ -67,6 +67,24 @@ const WIRE_DETAIL = {
   ],
 };
 
+/** A text item whose row was deleted: the evidence row survives with null text (LEFT JOIN). */
+const DISCARDED_WIRE_EVIDENCE = {
+  id: "itm_2",
+  kind: "proven",
+  type: "text",
+  source: "post",
+  date: "",
+  text: null,
+  spans: ["the 28 past my window"],
+  caption: null,
+  region: null,
+  exif: null,
+  rationale: "Names a local tram.",
+  marginal: -34,
+  proxy: null,
+  citation: null,
+};
+
 const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 afterEach(() => warn.mockClear());
 
@@ -87,7 +105,10 @@ describe("getAttribution (live-first accessor)", () => {
 
     expect(a.state).toBeUndefined();
     expect(a.inferenceId).toBe(INFERENCE_ID);
+    expect(a.live).toBe(true);
     expect(a.masked).toBe(false);
+    expect(a.contentDiscarded).toBe(false);
+    expect(a.finding.candidates[0].id).toBe("cand_1"); // what confirm/deny posts
     expect(a.why).toBe(LOCATION_WHY);
     expect(a.finding).toMatchObject({
       code: "location",
@@ -149,19 +170,80 @@ describe("getAttribution (live-first accessor)", () => {
     expect(a.state).toBe("empty");
   });
 
-  it("falls back to the location demo fixtures when the backend is unreachable, and logs it", async () => {
-    server.use(http.get(`${BASE}/v1/inferences`, () => HttpResponse.error()));
+  it.each([
+    [null, null],
+    [true, true],
+    [false, false],
+  ])("reads a recorded answer of %s back as %s", async (wire, expected) => {
+    serveList([WIRE_ITEM]);
+    const [candidate] = WIRE_DETAIL.candidates;
+    serveDetail({ ...WIRE_DETAIL, candidates: [{ ...candidate, confirmed: wire }] });
     const a = await getAttribution("location");
+    expect(a.finding.candidates[0].confirmed).toBe(expected);
+  });
+
+  it("discarded text: keeps the finding, flags the state, and drops the quoted fragments", async () => {
+    serveList([WIRE_ITEM]);
+    serveDetail({ ...WIRE_DETAIL, evidence_items: [DISCARDED_WIRE_EVIDENCE] });
+
+    const a = await getAttribution("location");
+
+    expect(a.contentDiscarded).toBe(true);
+    expect(a.state).toBeUndefined();
+    expect(a.finding.value).toBe("Lisbon, Portugal");
+    expect(a.evidence[0]).toMatchObject({ discarded: true, rationale: "Names a local tram." });
+    // The backend still sends the citation's span; it is the deleted text, so it stops here.
+    expect(JSON.stringify(a)).not.toContain("the 28 past my window");
+  });
+
+  it("does not claim deletion while any text remains, or for a photo", async () => {
+    serveList([WIRE_ITEM]);
+    serveDetail({
+      ...WIRE_DETAIL,
+      evidence_items: [
+        DISCARDED_WIRE_EVIDENCE,
+        { ...DISCARDED_WIRE_EVIDENCE, id: "itm_3", text: "Still here." },
+      ],
+    });
+    const partly = await getAttribution("location");
+    expect(partly.contentDiscarded).toBe(false);
+    expect(partly.evidence.map((item) => item.discarded ?? false)).toEqual([true, false]);
+
+    serveDetail(WIRE_DETAIL); // photo only: null text is normal there
+    expect((await getAttribution("location")).contentDiscarded).toBe(false);
+  });
+
+  it.each([
+    ["is unreachable", () => HttpResponse.error()],
+    ["has no such route yet (501)", () => HttpResponse.json({ status: 501 }, { status: 501 })],
+  ])("serves the demo when the backend %s, and logs it", async (_name, respond) => {
+    server.use(http.get(`${BASE}/v1/inferences`, respond));
+    const a = await getAttribution("location");
+    expect(a.live).toBe(false);
     expect(a.state).toBeUndefined();
     expect(a.finding).toBe(LOCATION);
     expect(a.evidence).toBe(EVIDENCE);
     expect(warn).toHaveBeenCalledOnce();
+    expect((await getAttribution("income")).state).toBe("empty");
   });
 
-  it("falls back to the empty state for non-location codes when unreachable", async () => {
-    server.use(http.get(`${BASE}/v1/inferences`, () => HttpResponse.error()));
-    const a = await getAttribution("income");
-    expect(a.state).toBe("empty");
-    expect(warn).toHaveBeenCalledOnce();
+  it.each([
+    ["500", () => HttpResponse.json({ status: 500 }, { status: 500 })],
+    ["401", () => HttpResponse.json({ status: 401 }, { status: 401 })],
+    ["a body that breaks the contract", () => HttpResponse.json([{ nope: true }])],
+  ])("throws to the error boundary on %s: sample data never stands in", async (_name, respond) => {
+    server.use(http.get(`${BASE}/v1/inferences`, respond));
+    await expect(getAttribution("location")).rejects.toThrow();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["500", () => HttpResponse.json({ status: 500 }, { status: 500 })],
+    ["a dropped connection", () => HttpResponse.error()],
+    ["501", () => HttpResponse.json({ status: 501 }, { status: 501 })],
+  ])("throws when the list loads but the detail answers %s", async (_name, respond) => {
+    serveList([WIRE_ITEM]);
+    server.use(http.get(`${BASE}/v1/inferences/${INFERENCE_ID}`, respond));
+    await expect(getAttribution("location")).rejects.toThrow();
   });
 });

@@ -204,6 +204,10 @@ export type BodyCreateImportV1ImportsPost = {
  */
 export type Candidate = {
     /**
+     * Confirmed
+     */
+    confirmed?: boolean | null;
+    /**
      * Id
      */
     id: string;

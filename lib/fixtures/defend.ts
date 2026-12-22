@@ -12,6 +12,8 @@ export interface DefendEdit {
   exif?: boolean;
   crop?: boolean;
   decoy?: boolean;
+  /** The source text was deleted under the user's retention setting: nothing to rewrite. */
+  discarded?: boolean;
   note?: string;
 }
 

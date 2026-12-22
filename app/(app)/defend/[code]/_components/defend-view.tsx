@@ -6,6 +6,9 @@ import { toast } from "sonner";
 import { Breadcrumb } from "@/components/app-shell/breadcrumb";
 import { Topbar } from "@/components/app-shell/topbar";
 import { useLens } from "@/components/app-shell/use-lens";
+import { ContentDiscarded } from "@/components/states/content-discarded";
+import { DemoBanner } from "@/components/states/demo-banner";
+import { EmptyState } from "@/components/states/empty-state";
 import { ErrorState } from "@/components/states/error-state";
 import { RunProgress } from "@/components/states/run-progress";
 import { Button } from "@/components/ui/button";
@@ -23,18 +26,33 @@ import { useDefendRun } from "./use-defend-run";
 
 import "../defend.css";
 
-export type DefendViewState = "loaded" | "loading" | "unproven" | "nomeaning" | "error";
+export type DefendViewState =
+  "loaded" | "loading" | "unproven" | "nomeaning" | "discarded" | "empty" | "error";
 
 const DEFEND_STAGES = ["Find the minimal set", "Draft edits", "Re-attack & prove"];
 
 interface DefendViewProps {
   initialState: DefendViewState;
-  target: DefendTarget;
+  /** The attribute on screen: code (for links) and display label. */
+  code: string;
+  label: string;
+  /** False = demo fixtures (backend absent). */
+  live: boolean;
+  /** Null in the states with no tested edit ("discarded", "empty"). */
+  target: DefendTarget | null;
   options: DefendOption[];
   decoyBackfire: Record<Lens, string>;
 }
 
-export function DefendView({ initialState, target, options, decoyBackfire }: DefendViewProps) {
+export function DefendView({
+  initialState,
+  code,
+  label,
+  live,
+  target,
+  options,
+  decoyBackfire,
+}: DefendViewProps) {
   const { lens } = useLens();
   const [view, setView] = useState<DefendViewState>(initialState);
   const [selectedKey, setSelectedKey] = useState<DefendOptionKey>("minimal");
@@ -42,7 +60,10 @@ export function DefendView({ initialState, target, options, decoyBackfire }: Def
   const [dialog, setDialog] = useState<DecoyDialog>(null);
   const run = useDefendRun(view === "loading", () => setView("loaded"));
 
-  const opt = options.find((o) => o.key === selectedKey) ?? options[0];
+  const opt = options.find((o) => o.key === selectedKey) ?? options.at(0);
+  // Every source item is gone: the measured result stands, but there is nothing left to quote.
+  const editsDiscarded =
+    opt !== undefined && opt.edits.length > 0 && opt.edits.every((edit) => edit.discarded);
 
   const selectOption = (o: DefendOption) => {
     if (o.key !== "decoy") {
@@ -69,19 +90,20 @@ export function DefendView({ initialState, target, options, decoyBackfire }: Def
     <Breadcrumb
       items={[
         { label: "Dashboard", href: "/dashboard" },
-        { label: "Current location", href: "/attribute/location" },
+        { label, href: `/attribute/${code}` },
         { label: "Break this" },
       ]}
     />
   );
   let diffMeta = "edits";
-  if (opt.remove) diffMeta = "removals";
-  else if (opt.key === "decoy") diffMeta = "decoy suggestion";
+  if (opt?.remove) diffMeta = "removals";
+  else if (opt?.key === "decoy") diffMeta = "decoy suggestion";
 
   let runNote =
     "Pick how far to go on the privacy ⁄ utility frontier; the proven result updates below.";
   if (view === "loading") runNote = "Running the rewrite-and-prove loop now.";
   else if (view === "unproven" || view === "nomeaning") runNote = "Here's the honest outcome.";
+  else if (view === "discarded" || view === "empty") runNote = "";
   else if (view === "error") runNote = "Something interrupted the run.";
 
   return (
@@ -91,8 +113,9 @@ export function DefendView({ initialState, target, options, decoyBackfire }: Def
         <div className="defend-head">
           <h1 className="defend-title">Break this inference</h1>
           <p className="defend-sub">
-            Targeting your <b>{target.attribute.toLowerCase()}</b> — Lisbon, Portugal. {runNote}
+            Targeting your <b>{label.toLowerCase()}</b>. {runNote}
           </p>
+          {!live && <DemoBanner />}
         </div>
 
         {view === "loading" && (
@@ -151,7 +174,32 @@ export function DefendView({ initialState, target, options, decoyBackfire }: Def
           />
         )}
 
-        {view === "loaded" && (
+        {view === "discarded" && (
+          <ContentDiscarded>
+            <p>
+              Glasshouse deleted its copy of your posts under your data retention setting, so there
+              is no text to rewrite or test here. Your exposure has not changed: others can still
+              infer this from what you have published.
+            </p>
+            <p>
+              To get a suggested edit, set retention to &ldquo;Retain, encrypted&rdquo; and import
+              your posts again.
+            </p>
+          </ContentDiscarded>
+        )}
+
+        {view === "empty" && (
+          <EmptyState
+            headingLevel={2}
+            icon="circle-minus"
+            title="No tested edit for this inference"
+            message="There is no edit or removal with a measured result to show. That is not a safe result: others can still infer this from what you have published."
+            action="Back to the evidence"
+            actionHref={`/attribute/${code}`}
+          />
+        )}
+
+        {view === "loaded" && opt && target && (
           <>
             <Hero opt={opt} target={target} />
 
@@ -186,18 +234,27 @@ export function DefendView({ initialState, target, options, decoyBackfire }: Def
             )}
 
             <p className="section-label">Suggested {diffMeta}</p>
-            <div className="diff">
-              <div className="diff-head">
-                <span className="diff-head-t">{opt.name}</span>
-                <span className="diff-head-meta">
-                  {opt.edits.length} {opt.edits.length === 1 ? "item" : "items"} · the minimal set
-                  ablation flagged
-                </span>
+            {editsDiscarded ? (
+              <ContentDiscarded>
+                <p>
+                  Glasshouse deleted its copy of your posts under your data retention setting, so
+                  this suggestion can no longer be shown. The measured result above was kept.
+                </p>
+              </ContentDiscarded>
+            ) : (
+              <div className="diff">
+                <div className="diff-head">
+                  <span className="diff-head-t">{opt.name}</span>
+                  <span className="diff-head-meta">
+                    {opt.edits.length} {opt.edits.length === 1 ? "item" : "items"} · the minimal set
+                    ablation flagged
+                  </span>
+                </div>
+                {opt.edits.map((edit, i) => (
+                  <DiffItem key={`${edit.src}-${i}`} edit={edit} />
+                ))}
               </div>
-              {opt.edits.map((edit, i) => (
-                <DiffItem key={`${edit.src}-${i}`} edit={edit} />
-              ))}
-            </div>
+            )}
 
             <div className="nofalse" role="note">
               <Icon name="shield-alert" className="nofalse-ic" size={20} />
@@ -219,7 +276,7 @@ export function DefendView({ initialState, target, options, decoyBackfire }: Def
             </div>
 
             <div className="defend-actions">
-              {opt.remove ? (
+              {editsDiscarded ? null : opt.remove ? (
                 <Button onClick={() => toast("Copied the removal list")}>
                   <Icon name="copy" size={15} /> Copy removal list
                 </Button>
@@ -241,8 +298,8 @@ export function DefendView({ initialState, target, options, decoyBackfire }: Def
                 </>
               )}
               <span className="advise-note">
-                <b>Advise-only.</b> We never post, edit, or delete for you — you copy this and make
-                the change yourself.
+                <b>Advise-only.</b> We never post, edit, or delete for you
+                {editsDiscarded ? "." : " — you copy this and make the change yourself."}
               </span>
             </div>
           </>

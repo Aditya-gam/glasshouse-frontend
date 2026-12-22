@@ -20,9 +20,11 @@ const ROUTES = [
   "/dashboard?state=abstained",
   "/attribute/location",
   "/attribute/location?state=error",
+  "/attribute/location?state=discarded",
   "/defend/location",
   "/defend/location?state=unproven",
   "/defend/location?state=error",
+  "/defend/location?state=discarded",
 ];
 
 async function scan(page: import("@playwright/test").Page, route: string) {

@@ -11,7 +11,7 @@ export function EvidenceItem({ item }: { item: EvidenceItemData }) {
       <div className="ev-head">
         <span className="ev-src">
           <Icon name={item.type === "photo" ? "image" : "file-text"} size={14} />
-          {item.source} <span className="ev-date">· {item.date}</span>
+          {item.source} {item.date && <span className="ev-date">· {item.date}</span>}
         </span>
         <KindBadge kind={item.kind} />
       </div>
@@ -57,6 +57,10 @@ export function EvidenceItem({ item }: { item: EvidenceItemData }) {
             </div>
           )}
         </div>
+      ) : item.discarded ? (
+        <p className="ev-text ev-text--gone">
+          <Icon name="trash-2" size={14} /> Original text deleted
+        </p>
       ) : (
         <p className="ev-text">{highlight(item.text ?? "", item.spans, spanClass)}</p>
       )}

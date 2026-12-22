@@ -38,13 +38,21 @@ export function DiffItem({ edit }: { edit: DefendEdit }) {
     body = <DiffText segs={edit.segs ?? []} />;
   }
 
+  if (edit.discarded) {
+    body = (
+      <p className="diff-gone">
+        <Icon name="trash-2" size={14} /> Original text deleted
+      </p>
+    );
+  }
+
   const isPhoto = Boolean(edit.exif) || /Photo/.test(edit.src);
 
   return (
     <div className="diff-item">
       <div className="diff-src">
         <Icon name={isPhoto ? "image" : "file-text"} size={14} />
-        {edit.src} <span className="diff-date">· {edit.date}</span>
+        {edit.src} {edit.date && <span className="diff-date">· {edit.date}</span>}
         <span className={`diff-action diff-action--${actionKey}`}>{actionLabel}</span>
       </div>
       {body}

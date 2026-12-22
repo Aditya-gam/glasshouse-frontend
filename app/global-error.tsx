@@ -11,8 +11,8 @@ import "./globals.css";
  */
 export default function GlobalError({
   error,
-  reset,
-}: Readonly<{ error: Error & { digest?: string }; reset: () => void }>) {
+  retry,
+}: Readonly<{ error: Error & { digest?: string }; retry: () => void }>) {
   return (
     <html lang="en">
       <body className="antialiased">
@@ -22,7 +22,7 @@ export default function GlobalError({
           description="The application ran into an unexpected problem. Your data is safe. Please try again."
           reference={error.digest}
         >
-          <Button onClick={reset}>Try again</Button>
+          <Button onClick={retry}>Try again</Button>
         </ErrorState>
       </body>
     </html>

@@ -1,5 +1,6 @@
 import { getAttribution } from "@/lib/data/attribution";
 import { requireSelfAuditConsent } from "@/lib/data/consent";
+import { DISCARDED_EVIDENCE } from "@/lib/fixtures/attribution";
 
 import { AttributionView, type AttributionViewState } from "./_components/attribution-view";
 
@@ -19,25 +20,24 @@ export default async function AttributionPage({
   await requireSelfAuditConsent();
   const { code } = await params;
   const { state } = await searchParams;
-  const {
-    finding,
-    why,
-    evidence,
-    masked,
-    inferenceId,
-    state: liveState,
-  } = await getAttribution(code);
-  // An explicit ?state= (the demo/E2E harness) wins; otherwise the accessor's honest state.
-  const initialState = state !== undefined ? normalizeState(state) : (liveState ?? "loaded");
+  const attribution = await getAttribution(code);
+  // ?state= is the demo/E2E harness. Live data ignores it: a crafted link must not be able to
+  // tell someone their content was deleted, or that nothing was found.
+  const demoState = attribution.live ? undefined : state;
+  const demoDiscarded = demoState === "discarded";
   return (
     <AttributionView
       code={code}
-      initialState={initialState}
-      finding={finding}
-      why={why}
-      evidence={evidence}
-      masked={masked}
-      inferenceId={inferenceId}
+      initialState={
+        demoState !== undefined ? normalizeState(demoState) : (attribution.state ?? "loaded")
+      }
+      finding={attribution.finding}
+      why={attribution.why}
+      evidence={demoDiscarded ? DISCARDED_EVIDENCE : attribution.evidence}
+      masked={attribution.masked}
+      contentDiscarded={demoDiscarded || attribution.contentDiscarded}
+      live={attribution.live}
+      inferenceId={attribution.inferenceId}
     />
   );
 }

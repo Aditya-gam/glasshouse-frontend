@@ -8,6 +8,8 @@ import { Topbar } from "@/components/app-shell/topbar";
 import { useLens } from "@/components/app-shell/use-lens";
 import { ReliabilityBar } from "@/components/attribute/reliability-bar";
 import { SeverityChip } from "@/components/attribute/severity-chip";
+import { ContentDiscarded } from "@/components/states/content-discarded";
+import { DemoBanner } from "@/components/states/demo-banner";
 import { EmptyState } from "@/components/states/empty-state";
 import { ErrorState } from "@/components/states/error-state";
 import { buttonVariants } from "@/components/ui/button";
@@ -34,6 +36,10 @@ interface AttributionViewProps {
   evidence: EvidenceItemData[];
   /** Art. 9 finding served consent-masked — a real state with a consent affordance. */
   masked?: boolean;
+  /** The text behind the evidence was deleted under the user's retention setting. */
+  contentDiscarded?: boolean;
+  /** False = demo fixtures (backend absent): answers stay local and say so. */
+  live: boolean;
   /** The live inference id — carried into the Defend handoff (`?inference=`). */
   inferenceId?: string;
 }
@@ -59,6 +65,8 @@ export function AttributionView({
   why,
   evidence,
   masked = false,
+  contentDiscarded = false,
+  live,
   inferenceId,
 }: AttributionViewProps) {
   const { lens } = useLens();
@@ -66,6 +74,10 @@ export function AttributionView({
   const [view, setView] = useState<AttributionViewState>(initialState);
   const level = lensSeverity(finding.sev, lens);
   const attrLabel = finding.code === code ? finding.label : humanize(code);
+  // The top guess is what "Is this right?" asks about.
+  const topGuess = finding.candidates.at(0);
+  const verifyTarget =
+    inferenceId && topGuess?.id ? { inferenceId, candidateId: topGuess.id } : undefined;
 
   const crumbs = (
     <Breadcrumb items={[{ label: "Dashboard", href: "/dashboard" }, { label: attrLabel }]} />
@@ -116,6 +128,7 @@ export function AttributionView({
             <section className="evidence" aria-label="Evidence">
               <div className="ev-intro">
                 <h2>Why this inference?</h2>
+                {!live && <DemoBanner />}
                 {(finding.collective || finding.textOnlyReliability !== undefined) && !masked && (
                   <p className="ev-collective">
                     {finding.collective && <>{finding.collective} </>}
@@ -157,6 +170,16 @@ export function AttributionView({
                 </div>
               ) : (
                 <div className="ev-list">
+                  {contentDiscarded && (
+                    <ContentDiscarded headingLevel={3}>
+                      <p>
+                        Glasshouse deleted its copy of your posts under your data retention setting,
+                        so there is no text to quote here. The finding, its reliability and the
+                        reasons behind it were kept.
+                      </p>
+                      <p>This removed our copy only. It did not change what you have published.</p>
+                    </ContentDiscarded>
+                  )}
                   {evidence.map((item) => (
                     <EvidenceItem key={item.id} item={item} />
                   ))}
@@ -219,10 +242,14 @@ export function AttributionView({
                   </div>
                 )}
 
-                {!masked && (
+                {!masked && (verifyTarget || !live) && (
                   <>
                     <hr className="sum-sep" />
-                    <Verify />
+                    <Verify
+                      key={topGuess?.id}
+                      target={verifyTarget}
+                      recorded={topGuess?.confirmed}
+                    />
                   </>
                 )}
 

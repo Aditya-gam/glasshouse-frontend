@@ -96,6 +96,67 @@
   overflow-wrap: break-word;
 }
 
+/* Demo-mode banner: the screen's data is sample data, nothing is stored. */
+.demo-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  color: var(--muted-foreground);
+  background: color-mix(in oklab, var(--muted) 40%, transparent);
+}
+
+/* ---- Content discarded: the finding is kept, the source text is gone (retention) ---- */
+.discarded {
+  display: flex;
+  gap: 13px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--secondary);
+}
+.discarded-ic {
+  flex: none;
+  margin-top: 1px;
+  color: var(--muted-foreground);
+}
+.discarded-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+.discarded-body {
+  margin-top: 5px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--foreground);
+  text-wrap: pretty;
+}
+.discarded-body p {
+  margin: 0;
+}
+.discarded-body p + p {
+  margin-top: 7px;
+}
+.discarded-link {
+  display: inline-block;
+  margin-top: 11px;
+  font-size: 13.5px;
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.discarded-link:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+  border-radius: var(--radius-sm);
+}
+
 /* ---- RunProgress ---- */
 .runprog {
   border: 1px solid var(--border);

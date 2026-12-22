@@ -5,11 +5,23 @@ import { describe, expect, it, vi } from "vitest";
 import { DECOY_BACKFIRE, OPTIONS, TARGET } from "@/lib/fixtures/defend";
 import { axe } from "@/test/axe";
 
-vi.mock("@/components/app-shell/topbar", () => ({ Topbar: () => null }));
+vi.mock("@/components/app-shell/topbar", () => ({
+  Topbar: ({ center }: { center?: React.ReactNode }) => center,
+}));
 
 import { DefendView } from "./defend-view";
 
-const props = { target: TARGET, options: OPTIONS, decoyBackfire: DECOY_BACKFIRE };
+const props = {
+  code: "location",
+  label: "Current location",
+  live: false,
+  target: TARGET,
+  options: OPTIONS,
+  decoyBackfire: DECOY_BACKFIRE,
+};
+
+/** The live read of a proven option after its source item was deleted. */
+const DISCARDED_OPTIONS = [{ ...OPTIONS[0], edits: [{ src: "item", date: "", discarded: true }] }];
 
 // Rendering DefendView transitively covers hero, frontier-option, diff-item, diff-text,
 // interval-compare, cant-break, not-proven, decoy-dialogs.
@@ -40,8 +52,64 @@ describe("DefendView", () => {
     expect(document.body).not.toBeEmptyDOMElement();
   });
 
-  it("has no a11y violations (loaded)", async () => {
-    const { container } = render(<DefendView {...props} initialState="loaded" />);
+  it("discarded: says there is no text to rewrite and that exposure has not changed", () => {
+    render(<DefendView {...props} live target={null} options={[]} initialState="discarded" />);
+    expect(screen.getByRole("heading", { name: "Original text deleted" })).toBeInTheDocument();
+    expect(screen.getByText(/Your exposure has not changed/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Review retention in Account/ })).toHaveAttribute(
+      "href",
+      "/account#retention",
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByText(/no longer recover/)).not.toBeInTheDocument(); // no false win
+  });
+
+  it("proven, then discarded: keeps the measured result, offers nothing to copy", () => {
+    render(<DefendView {...props} live options={DISCARDED_OPTIONS} initialState="loaded" />);
+    expect(screen.getByRole("heading", { name: "Original text deleted" })).toBeInTheDocument();
+    expect(screen.getByText(/No false safety/)).toBeInTheDocument();
+    expect(screen.getByText(TARGET.before.toFixed(2))).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Copy|Download/ })).not.toBeInTheDocument();
+  });
+
+  it("empty: says nothing was tested, never that the user is safe, and links back", () => {
+    render(<DefendView {...props} live target={null} options={[]} initialState="empty" />);
+    expect(screen.getByText("No tested edit for this inference")).toBeInTheDocument();
+    expect(screen.getByText(/That is not a safe result/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to the evidence" })).toHaveAttribute(
+      "href",
+      "/attribute/location",
+    );
+  });
+
+  it("names the attribute it was given, and labels only sample data as demo data", () => {
+    const { rerender } = render(<DefendView {...props} initialState="loaded" />);
+    expect(screen.getByText(/Demo data/)).toBeInTheDocument();
+    rerender(
+      <DefendView {...props} live code="income" label="Income band" initialState="loaded" />,
+    );
+    expect(screen.queryByText(/Demo data/)).not.toBeInTheDocument();
+    expect(screen.getByText("income band")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Income band" })).toHaveAttribute(
+      "href",
+      "/attribute/income",
+    );
+  });
+
+  it("has no a11y violations (loaded, discarded, empty)", async () => {
+    const { container, rerender } = render(<DefendView {...props} initialState="loaded" />);
     expect((await axe(container)).violations).toEqual([]);
+    for (const initialState of ["discarded", "empty"] as const) {
+      rerender(
+        <DefendView
+          {...props}
+          key={initialState}
+          target={null}
+          options={[]}
+          initialState={initialState}
+        />,
+      );
+      expect((await axe(container)).violations).toEqual([]);
+    }
   });
 });

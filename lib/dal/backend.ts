@@ -62,6 +62,16 @@ export class BackendError extends Error {
   }
 }
 
+/**
+ * The stub era: the route is a documented 501, or no backend is configured at all
+ * (connection refused → status 0). Only these two outcomes may serve demo data. Every
+ * other failure means a backend answered with an error, and callers must surface it.
+ * The live-flip PR (write-paths §6) replaces this with an explicit demo flag.
+ */
+export function isBackendAbsent(error: unknown): boolean {
+  return error instanceof BackendError && (error.status === 501 || error.status === 0);
+}
+
 /** Map a hey-api `{ error, response }` failure into a BackendError. */
 export function toBackendError(error: unknown, response?: Response): BackendError {
   const status = response?.status ?? 0;

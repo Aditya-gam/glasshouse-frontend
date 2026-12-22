@@ -41,6 +41,7 @@ export const zBodyCreateImportV1ImportsPost = z.object({
  * Candidate
  */
 export const zCandidate = z.object({
+    confirmed: z.boolean().nullish(),
     id: z.string(),
     label: z.string(),
     note: z.string(),

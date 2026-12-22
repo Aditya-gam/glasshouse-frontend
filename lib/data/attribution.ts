@@ -1,5 +1,6 @@
 import "server-only";
 
+import { isBackendAbsent } from "@/lib/dal/backend";
 import { getAttributionDetail, listInferences } from "@/lib/dal/inferences";
 import {
   EVIDENCE,
@@ -9,7 +10,7 @@ import {
   type EvidenceItem,
   type LocationFinding,
 } from "@/lib/fixtures/attribution";
-import type { Lens } from "@/lib/schemas/attribute";
+import type { AttrItem, Lens } from "@/lib/schemas/attribute";
 
 export interface Attribution {
   finding: LocationFinding;
@@ -17,6 +18,10 @@ export interface Attribution {
   evidence: EvidenceItem[];
   /** Art. 9 finding served consent-masked (value/reasoning/evidence rationale withheld). */
   masked: boolean;
+  /** The text behind the evidence was deleted under the user's retention setting. */
+  contentDiscarded: boolean;
+  /** True when a backend answered; false = demo fixtures (backend absent). */
+  live: boolean;
   /** The live inference id — threads the dashboard → attribution → defend handoff. */
   inferenceId?: string;
   /** Set when the honest screen state is predetermined (no signal / no run for this code). */
@@ -28,6 +33,8 @@ const FIXTURES: Attribution = {
   why: LOCATION_WHY,
   evidence: EVIDENCE,
   masked: false,
+  contentDiscarded: false,
+  live: false,
 };
 
 /**
@@ -36,27 +43,36 @@ const FIXTURES: Attribution = {
  * accessor so `AttributionView` stays unchanged.
  *
  * Honest states, in order: no inference / abstained / uncalibrated → "empty" (never a guess);
- * Art. 9 without consent → served masked (a real state with a consent affordance, not an
- * error). Fixtures only when the backend is unreachable — the location demo for `location`,
- * the abstained empty state for other codes (matching the pre-live demo behavior).
+ * Art. 9 without consent → served masked; source text deleted → `contentDiscarded`. Both are
+ * real states, not errors.
+ *
+ * Fixtures only when the backend is absent (501, or nothing listening): the location demo for
+ * `location`, the abstained empty state for other codes. A backend that answers with an error
+ * throws to the error boundary. Sample data must never stand in for a user's own findings.
  */
 export async function getAttribution(code: string): Promise<Attribution> {
+  let items: AttrItem[];
   try {
-    const items = await listInferences();
-    const item = items.find((candidate) => candidate.code === code);
-    if (!item?.id || item.abstain) return { ...FIXTURES, state: "empty" };
-    const detail = await getAttributionDetail(item.id);
-    if (!detail) return { ...FIXTURES, state: "empty" };
-    return {
-      finding: detail.finding,
-      why: code === "location" ? LOCATION_WHY : GENERIC_WHY,
-      evidence: detail.evidence,
-      masked: detail.masked,
-      inferenceId: item.id,
-    };
+    items = await listInferences();
   } catch (err) {
+    if (!isBackendAbsent(err)) throw err;
     const reason = err instanceof Error ? err.message : String(err);
-    console.warn("[data/attribution] live detail unavailable - serving fixtures:", reason);
+    console.warn("[data/attribution] backend not available yet - serving fixtures:", reason);
     return code === "location" ? FIXTURES : { ...FIXTURES, state: "empty" };
   }
+
+  const empty: Attribution = { ...FIXTURES, live: true, state: "empty" };
+  const item = items.find((candidate) => candidate.code === code);
+  if (!item?.id || item.abstain) return empty;
+  const detail = await getAttributionDetail(item.id);
+  if (!detail) return empty;
+  return {
+    finding: detail.finding,
+    why: code === "location" ? LOCATION_WHY : GENERIC_WHY,
+    evidence: detail.evidence,
+    masked: detail.masked,
+    contentDiscarded: detail.contentDiscarded,
+    live: true,
+    inferenceId: item.id,
+  };
 }

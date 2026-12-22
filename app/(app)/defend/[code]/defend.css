@@ -419,6 +419,14 @@
   text-decoration: line-through;
   text-decoration-color: var(--sev-ext-text);
 }
+.diff-gone {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--muted-foreground);
+}
 .diff-exif {
   display: flex;
   align-items: center;

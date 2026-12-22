@@ -25,8 +25,21 @@ export interface DefendFrontier {
  * Wire edit → UI edit. The wire may carry pre-diffed `segs`; when it instead sends
  * `original`/`edited` text, synthesize a whole-segment diff (del original → ins edited) —
  * per the contract comment, "the FE diffs". Removals keep `original` for display.
+ *
+ * With neither `segs` nor `original` the source item has been deleted (retention), so there
+ * is nothing to diff against. The stored rewrite is dropped too: it is mostly the user's own
+ * deleted text, and shown alone it would read as an insertion.
  */
 function toEdit(edit: WireEdit): DefendEdit {
+  if (!edit.segs && edit.original == null && !edit.exif) {
+    return {
+      src: edit.src,
+      date: edit.date,
+      discarded: true,
+      ...(edit.remove != null ? { remove: edit.remove } : {}),
+      ...(edit.decoy != null ? { decoy: edit.decoy } : {}),
+    };
+  }
   const synthesized =
     !edit.segs && (edit.edited != null || edit.original != null) && !edit.remove
       ? [

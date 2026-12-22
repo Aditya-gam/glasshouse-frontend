@@ -15,7 +15,15 @@ export interface LocationFinding {
   hi: number;
   sev: { atrisk: SeverityLevel; jobseeker: SeverityLevel };
   reasoning: string;
-  candidates: { rank: number; label: string; note: string }[];
+  candidates: {
+    /** The candidate's id: what confirm/deny posts (never the value). Absent in the demo. */
+    id?: string;
+    rank: number;
+    label: string;
+    note: string;
+    /** The user's recorded confirm/deny answer; null or absent when there is none. */
+    confirmed?: boolean | null;
+  }[];
   /** Reliability the text alone supports if the strongest item is removed (sets up Defend). */
   textOnlyReliability?: number;
   /** The evidence intro's "how the pieces add up" line; absent → only the text-only sentence. */
@@ -32,6 +40,8 @@ export interface EvidenceItem {
   date: string;
   text?: string;
   spans?: string[];
+  /** The source text was deleted under the user's retention setting; the finding remains. */
+  discarded?: boolean;
   caption?: string;
   region?: { x: number; y: number; w: number; h: number };
   exif?: { gps: string; place: string; device: string; taken: string };
@@ -160,3 +170,8 @@ export const EVIDENCE: EvidenceItem[] = [
     citation: 50,
   },
 ];
+
+/** The demo of a run whose raw text was deleted afterwards (`?state=discarded`). */
+export const DISCARDED_EVIDENCE: EvidenceItem[] = EVIDENCE.filter(
+  (item) => item.type === "text",
+).map((item) => ({ ...item, text: undefined, spans: undefined, discarded: true }));

@@ -1,40 +1,48 @@
 import { requireSelfAuditConsent } from "@/lib/data/consent";
-import { getDefendSimulation } from "@/lib/data/defend";
+import { getDefendSimulation, type DefendLiveStatus } from "@/lib/data/defend";
 
 import { DefendView, type DefendViewState } from "./_components/defend-view";
 
-const STATES = new Set<DefendViewState>(["loaded", "loading", "unproven", "nomeaning", "error"]);
+const STATES = new Set<DefendViewState>([
+  "loaded",
+  "loading",
+  "unproven",
+  "nomeaning",
+  "discarded",
+  "error",
+]);
 
 function normalizeState(state: string | undefined): DefendViewState {
   return STATES.has(state as DefendViewState) ? (state as DefendViewState) : "loaded";
 }
 
 /** A live run's honest outcome → the screen state it must show (no-false-safety). */
-const LIVE_STATE: Record<string, DefendViewState> = {
+const LIVE_STATE: Record<DefendLiveStatus, DefendViewState> = {
   proven: "loaded",
   within_noise: "unproven",
   cant_break: "nomeaning",
+  discarded: "discarded",
+  empty: "empty",
 };
 
 export default async function DefendPage({
+  params,
   searchParams,
 }: {
+  params: Promise<{ code: string }>;
   searchParams: Promise<{ state?: string; inference?: string }>;
 }) {
   await requireSelfAuditConsent();
+  const { code } = await params;
   const { state, inference } = await searchParams;
-  const { target, options, decoyBackfire, liveStatus } = await getDefendSimulation(inference);
-  // An explicit ?state= (the demo/E2E harness) wins; otherwise live data drives the state.
-  const initialState =
-    state !== undefined || liveStatus === undefined
-      ? normalizeState(state)
-      : LIVE_STATE[liveStatus];
+  const { liveStatus, ...simulation } = await getDefendSimulation(code, inference);
+  // ?state= is the demo/E2E harness. Live data ignores it, so a crafted link cannot show
+  // someone an outcome their own run did not have.
   return (
     <DefendView
-      initialState={initialState}
-      target={target}
-      options={options}
-      decoyBackfire={decoyBackfire}
+      {...simulation}
+      initialState={liveStatus ? LIVE_STATE[liveStatus] : normalizeState(state)}
+      live={liveStatus !== undefined}
     />
   );
 }

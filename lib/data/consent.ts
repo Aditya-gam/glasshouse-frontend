@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 
 import { LATEST_POLICY_VERSION } from "@/lib/consent/policy";
 import { getAccount } from "@/lib/dal/account";
-import { BackendError } from "@/lib/dal/backend";
+import { isBackendAbsent } from "@/lib/dal/backend";
 import type { AccountInfo } from "@/lib/schemas/account";
 
 export interface ConsentContext {
@@ -40,28 +40,20 @@ export async function getConsentContext(): Promise<ConsentContext> {
 }
 
 /**
- * The stub era: `GET /v1/account` is a documented 501 until backend W1, and the demo /
- * CI-parity environments run with no backend at all (connection refused → status 0).
- * Only these two outcomes leave the demo screens reachable. The live-flip PR after W1
- * DELETES this branch entirely and adds the test that a backend error denies access.
- */
-function isStubEra(error: unknown): boolean {
-  return error instanceof BackendError && (error.status === 501 || error.status === 0);
-}
-
-/**
  * The F1 route gate: app screens refuse to load without `self_audit` consent, checked
  * server-side here in the data layer (never in middleware/proxy). FAIL CLOSED: any
  * answering backend whose response isn't a valid account with `self_audit` granted —
  * 4xx, 5xx, or a body that fails the Zod boundary — denies and lands on the consent
- * step. The one narrow exception is the stub era above.
+ * step. The one narrow exception is an absent backend (`isBackendAbsent`): the demo and
+ * CI-parity environments. The live-flip PR after W1 DELETES that branch and adds the test
+ * that a backend error denies access.
  */
 export async function requireSelfAuditConsent(): Promise<void> {
   let granted: boolean;
   try {
     granted = (await getAccount()).selfAudit.granted;
   } catch (error) {
-    if (isStubEra(error)) return;
+    if (isBackendAbsent(error)) return;
     granted = false; // deny on 4xx/5xx/malformed — never fail open
   }
   if (!granted) redirect("/onboarding");

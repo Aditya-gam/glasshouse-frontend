@@ -2,7 +2,7 @@ import "server-only";
 
 import { LATEST_POLICY_VERSION } from "@/lib/consent/policy";
 import { getAccount } from "@/lib/dal/account";
-import { BackendError } from "@/lib/dal/backend";
+import { isBackendAbsent } from "@/lib/dal/backend";
 import { CONNECTED_ACCOUNTS, type ConnectedAccount } from "@/lib/fixtures/account";
 import type { IconName } from "@/lib/icons";
 import type { AccountInfo } from "@/lib/schemas/account";
@@ -58,8 +58,7 @@ export async function getAccountOverview(): Promise<AccountOverview> {
     // Demo fixtures ONLY for the stub era (route 501, or no backend at all). An
     // answering backend that errors must never be papered over with sample data on
     // the data-rights screen — let the error boundary render.
-    const stubEra = err instanceof BackendError && (err.status === 501 || err.status === 0);
-    if (!stubEra) throw err;
+    if (!isBackendAbsent(err)) throw err;
     const reason = err instanceof Error ? err.message : String(err);
     console.warn("[data/account] backend not available yet - serving demo fixtures:", reason);
     return { account: DEMO_ACCOUNT, connections: CONNECTED_ACCOUNTS, live: false };
