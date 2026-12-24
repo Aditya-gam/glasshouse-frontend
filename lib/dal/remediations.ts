@@ -9,8 +9,11 @@ import { backendAuth, toBackendError } from "./backend";
 
 /**
  * Remediations DAL — `GET /v1/remediations?inference_id=` (live at BE M3.8). Returns the
- * proven, advise-only defend frontier: the honest same-scale before/after (0..1 on both
- * ends — the defend screen renders these raw) plus the per-option edits.
+ * advise-only defend frontier: in how many attempts the value was found before and after each
+ * option, whether that proves the option, and its edits.
+ *
+ * The wire's `before` / `after` reliabilities are left out on purpose. They say how sure the
+ * model was of its own top answer, right or wrong, not how likely the user's value is to be found.
  */
 
 export type RemediationStatus = RemediationRead["status"];
@@ -71,10 +74,8 @@ function toOption(option: DefendOptionRead): DefendOption {
     ...(option.recommended != null ? { recommended: option.recommended } : {}),
     ...(option.opt_in != null ? { optIn: option.opt_in } : {}),
     ...(option.remove != null ? { remove: option.remove } : {}),
-    after: option.after.point,
-    lo: option.after.lo,
-    hi: option.after.hi,
-    recovered: option.recovered,
+    proven: option.proven,
+    recovery: option.recovery,
     ...(option.misled != null ? { misled: option.misled } : {}),
     utility: option.utility,
     utilityLabel: option.utility_label,
@@ -88,16 +89,14 @@ function toFrontier(read: RemediationRead): DefendFrontier {
     target: {
       attribute: read.target.attribute,
       value: read.target.value,
-      before: read.target.before.point,
-      beforeLo: read.target.before.lo,
-      beforeHi: read.target.before.hi,
+      recovery: read.target.recovery,
     },
     options: read.options.map(toOption),
   };
 }
 
 /**
- * The newest proven frontier for one inference, or null when none exists yet. The endpoint
+ * The newest frontier for one inference, or null when none exists yet. The endpoint
  * is RLS-scoped — a foreign inference id yields an empty list, not a 404 (no IDOR signal).
  */
 export async function getDefendFrontier(inferenceId: string): Promise<DefendFrontier | null> {

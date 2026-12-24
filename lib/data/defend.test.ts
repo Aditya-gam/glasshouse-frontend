@@ -22,7 +22,8 @@ const WIRE = [
     target: {
       attribute: "location",
       value: "Seattle, USA",
-      before: { point: 0.86, lo: 0.8, hi: 0.9 },
+      before: null,
+      recovery: { found: 5, attempts: 5 },
     },
     options: [
       {
@@ -33,8 +34,9 @@ const WIRE = [
         recommended: null,
         opt_in: null,
         remove: null,
-        after: { point: 0.79, lo: 0.73, hi: 0.86 },
-        recovered: true,
+        after: null,
+        proven: false,
+        recovery: { found: 3, attempts: 5 },
         misled: null,
         utility: 75,
         utility_label: "Mostly preserved",
@@ -102,8 +104,8 @@ describe("getDefendSimulation (live)", () => {
     const sim = await getDefendSimulation("location", INFERENCE_ID);
     expect(sim.liveStatus).toBe("within_noise");
     expect(sim.label).toBe("Current location"); // "location" → taxonomy label
-    expect(sim.target?.before).toBe(0.86);
-    expect(sim.options[0]).toMatchObject({ key: "minimal", after: 0.79 });
+    expect(sim.target?.recovery).toEqual({ found: 5, attempts: 5 });
+    expect(sim.options[0]).toMatchObject({ key: "minimal", proven: false });
   });
 
   it("names the attribute from the inference, not from the URL", async () => {

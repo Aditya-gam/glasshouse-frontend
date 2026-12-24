@@ -61,8 +61,11 @@
   background: var(--secondary);
   color: var(--muted-foreground);
 }
-.recov-before .recov-val {
+.recov-before .recov-val,
+.recov-before .recov-val--gone {
   color: var(--foreground);
+}
+.recov-before .recov-val--gone {
   text-decoration: line-through;
   text-decoration-color: var(--sev-ext-text);
   text-decoration-thickness: 2px;
@@ -87,57 +90,51 @@
 }
 .recov-head {
   width: 100%;
+  margin: 0;
   font-size: 17px;
   font-weight: 500;
   letter-spacing: -0.01em;
   line-height: 1.35;
   text-wrap: pretty;
 }
-.magnitude {
+/* attempts that found the value, before → after */
+.counts {
   margin-top: 22px;
-  display: flex;
-  align-items: flex-end;
-  gap: 22px;
-  flex-wrap: wrap;
 }
-.mag-num {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.mag-big {
-  font: 500 46px/1 var(--font-mono);
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-}
-.mag-before .mag-big {
+.counts-lead {
+  margin: 0 0 8px;
+  font-size: 12.5px;
   color: var(--muted-foreground);
 }
-.mag-after .mag-big {
+.counts-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 22px;
+}
+.count {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.count-big {
+  font: 500 40px/1 var(--font-mono);
+  letter-spacing: -0.04em;
+  word-spacing: -0.3em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+}
+.count--proven .count-big {
   color: var(--accent-text);
 }
-.mag-ci {
-  font: 400 12.5px var(--font-mono);
-  color: var(--subtle-foreground);
-  font-variant-numeric: tabular-nums;
-}
-.mag-cap {
+.count-cap {
   font-size: 12px;
   color: var(--subtle-foreground);
 }
-.mag-arrow {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding-bottom: 18px;
+.counts-arrow {
+  flex: none;
+  margin-top: 9px;
   color: var(--subtle-foreground);
-}
-.mag-drop {
-  font: 500 13px var(--font-mono);
-  color: var(--accent-text);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 .hero-proof {
   margin-top: 22px;
@@ -261,22 +258,27 @@
 .opt-after {
   margin-top: 12px;
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 7px;
+  gap: 2px 7px;
 }
 .opt-after-num {
   font: 500 22px var(--font-mono);
+  white-space: nowrap;
   letter-spacing: -0.01em;
+  word-spacing: -0.3em;
   font-variant-numeric: tabular-nums;
   color: var(--accent-text);
 }
 .opt--decoy .opt-after-num {
   color: var(--warning-foreground);
 }
-.opt-after-ci {
-  font: 400 11px var(--font-mono);
-  color: var(--subtle-foreground);
-  font-variant-numeric: tabular-nums;
+.opt-after .opt-after-num--unproven {
+  color: var(--muted-foreground);
+}
+.opt-after-cap {
+  font-size: 11.5px;
+  color: var(--muted-foreground);
 }
 .opt-util {
   margin-top: 11px;
@@ -570,7 +572,7 @@
   background: color-mix(in srgb, var(--warning) 86%, #000);
 }
 
-/* ---- Honest non-success results (within-noise · can't-break) ---- */
+/* ---- Honest non-success results (not proven · can't-break) ---- */
 .result {
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
@@ -620,113 +622,6 @@
 .result-body b {
   color: var(--foreground);
   font-weight: 500;
-}
-
-/* interval-overlap chart */
-.ivl {
-  margin-top: 20px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--background);
-  padding: 16px 20px 18px;
-}
-.ivl-row {
-  display: grid;
-  grid-template-columns: 58px 1fr 118px;
-  align-items: center;
-  gap: 14px;
-  padding: 8px 0;
-}
-.ivl-label {
-  font-size: 12.5px;
-  color: var(--muted-foreground);
-  white-space: nowrap;
-}
-.ivl-track {
-  position: relative;
-  height: 22px;
-}
-.ivl-axis {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  height: 1.5px;
-  background: var(--border);
-  border-radius: 2px;
-}
-.ivl-overlap {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  background: repeating-linear-gradient(
-    45deg,
-    color-mix(in srgb, var(--warning) 24%, transparent) 0 4px,
-    transparent 4px 9px
-  );
-  border-left: 1px dashed var(--warning);
-  border-right: 1px dashed var(--warning);
-}
-.ivl-band {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  height: 9px;
-  border-radius: var(--radius-full);
-}
-.ivl-band--before {
-  background: color-mix(in srgb, var(--muted-foreground) 30%, transparent);
-}
-.ivl-band--after {
-  background: color-mix(in srgb, var(--primary) 34%, transparent);
-}
-.ivl-point {
-  position: absolute;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  border: 2px solid var(--card);
-}
-.ivl-point--before {
-  background: var(--muted-foreground);
-}
-.ivl-point--after {
-  background: var(--primary);
-}
-.ivl-vals {
-  font: 500 12.5px var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  color: var(--foreground);
-  text-align: right;
-  white-space: nowrap;
-}
-.ivl-vals .ivl-pt {
-  color: var(--muted-foreground);
-  font-weight: 400;
-}
-.ivl-foot {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12.5px;
-  color: var(--warning-foreground);
-}
-.ivl-foot svg {
-  flex: none;
-  color: var(--warning);
-}
-.ivl-scale {
-  margin-top: 6px;
-  display: flex;
-  justify-content: space-between;
-  font: 400 10.5px var(--font-mono);
-  color: var(--subtle-foreground);
-  padding-left: 72px;
 }
 
 /* load-bearing phrase (can't-break) */
@@ -832,11 +727,12 @@
 .path2-residual .pr-num {
   font: 500 18px var(--font-mono);
   font-variant-numeric: tabular-nums;
+  word-spacing: -0.3em;
   color: var(--foreground);
 }
-.path2-residual .pr-ci {
-  font: 400 11px var(--font-mono);
-  color: var(--subtle-foreground);
+.path2-residual .pr-cap {
+  font-size: 11.5px;
+  color: var(--muted-foreground);
 }
 .result-next {
   margin-top: 22px;
@@ -857,7 +753,7 @@
   gap: 10px;
 }
 
-/* loading: the "proving against an independent adversary" line under RunProgress */
+/* loading: the line under RunProgress that says what tests the edits */
 .prove-line {
   margin-top: 14px;
   display: flex;
@@ -879,20 +775,16 @@
   .paths-2 {
     grid-template-columns: 1fr;
   }
-  .ivl-row {
-    grid-template-columns: 50px 1fr 92px;
-    gap: 9px;
-  }
-  .ivl-scale {
-    padding-left: 60px;
-  }
   .defend-wrap {
     padding: 20px 16px 48px;
   }
-  .mag-big {
-    font-size: 38px;
+  .count-big {
+    font-size: 32px;
   }
-  .magnitude {
-    gap: 16px;
+  .counts-row {
+    gap: 14px;
+  }
+  .counts-arrow {
+    margin-top: 5px;
   }
 }

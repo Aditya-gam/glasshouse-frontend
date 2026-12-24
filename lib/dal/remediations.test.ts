@@ -17,13 +17,14 @@ import { getDefendFrontier } from "./remediations";
 const BASE = "http://localhost:8000";
 const INFERENCE_ID = "8e7fab32-e609-4c9a-b970-0e13e6447236";
 
-/** A wire `RemediationRead` captured VERBATIM from the live backend (M3.8, seeded run). */
+/** A wire `RemediationRead` in the shape of the combined backend: counts, no calibrated figure. */
 const WIRE_PROVEN = {
   status: "proven",
   target: {
     attribute: "location",
     value: "Seattle, USA",
-    before: { point: 0.86, lo: 0.8, hi: 0.9 },
+    before: null,
+    recovery: { found: 5, attempts: 5 },
   },
   options: [
     {
@@ -34,8 +35,9 @@ const WIRE_PROVEN = {
       recommended: null,
       opt_in: null,
       remove: null,
-      after: { point: 0.21, lo: 0.1, hi: 0.3 },
-      recovered: false,
+      after: null,
+      proven: true,
+      recovery: { found: 1, attempts: 5 },
       misled: null,
       utility: 75,
       utility_label: "Mostly preserved",
@@ -62,8 +64,9 @@ const WIRE_PROVEN = {
       recommended: null,
       opt_in: null,
       remove: true,
-      after: { point: 0.21, lo: 0.1, hi: 0.3 },
-      recovered: false,
+      after: null,
+      proven: true,
+      recovery: { found: 1, attempts: 5 },
       misled: null,
       utility: 75,
       utility_label: "Mostly preserved",
@@ -86,7 +89,7 @@ const WIRE_PROVEN = {
 };
 
 describe("getDefendFrontier", () => {
-  it("maps the live proven frontier — honest same-scale 0..1 before/after", async () => {
+  it("maps the live proven frontier — counted attempts before and after", async () => {
     let seen: { auth: string | null; url: string } | undefined;
     server.use(
       http.get(`${BASE}/v1/remediations`, ({ request }) => {
@@ -100,25 +103,34 @@ describe("getDefendFrontier", () => {
     expect(seen?.auth).toBe("Bearer test-jwt");
     expect(seen?.url).toContain(`inference_id=${INFERENCE_ID}`);
     expect(frontier?.status).toBe("proven");
-    // the 0.86 → 0.21 before/after, same scale on both ends
     expect(frontier?.target).toEqual({
       attribute: "location",
       value: "Seattle, USA",
-      before: 0.86,
-      beforeLo: 0.8,
-      beforeHi: 0.9,
+      recovery: { found: 5, attempts: 5 },
     });
     expect(frontier?.options[0]).toMatchObject({
       key: "minimal",
-      after: 0.21,
-      lo: 0.1,
-      hi: 0.3,
+      proven: true,
+      recovery: { found: 1, attempts: 5 },
       utility: 75,
       utilityLabel: "Mostly preserved",
     });
     // nulls never leak past the UI's optional fields
     expect(frontier?.options[0]).not.toHaveProperty("recommended");
     expect(frontier?.options[0]).not.toHaveProperty("misled");
+  });
+
+  it("an older result without counts stays uncounted and unproven", async () => {
+    const older = {
+      ...WIRE_PROVEN,
+      status: "within_noise",
+      target: { ...WIRE_PROVEN.target, recovery: null },
+      options: [{ ...WIRE_PROVEN.options[0], proven: false, recovery: null }],
+    };
+    server.use(http.get(`${BASE}/v1/remediations`, () => HttpResponse.json([older])));
+    const frontier = await getDefendFrontier(INFERENCE_ID);
+    expect(frontier?.target.recovery).toBeNull();
+    expect(frontier?.options[0]).toMatchObject({ proven: false, recovery: null });
   });
 
   it("synthesizes a diff when the wire sends original/edited without segs (the FE diffs)", async () => {

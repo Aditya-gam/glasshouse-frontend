@@ -355,10 +355,11 @@ export type DefendEdit = {
 /**
  * DefendOptionRead
  *
- * One frontier option; `after` is proven by the held-out adversary (point + interval).
+ * One frontier option. `proven` follows from the attempts before the edit and after it;
+ * `after` is null when no calibrated reliability exists.
  */
 export type DefendOptionRead = {
-    after: Reliability;
+    after: Reliability | null;
     /**
      * Desc
      */
@@ -384,13 +385,14 @@ export type DefendOptionRead = {
      */
     opt_in?: boolean | null;
     /**
+     * Proven
+     */
+    proven: boolean;
+    /**
      * Recommended
      */
     recommended?: boolean | null;
-    /**
-     * Recovered
-     */
-    recovered: boolean;
+    recovery: RecoveryCount | null;
     /**
      * Remove
      */
@@ -411,13 +413,16 @@ export type DefendOptionRead = {
 
 /**
  * DefendTarget
+ *
+ * What the remediation defends. `before` is null when no calibrated reliability exists.
  */
 export type DefendTarget = {
     /**
      * Attribute
      */
     attribute: string;
-    before: Reliability;
+    before: Reliability | null;
+    recovery: RecoveryCount | null;
     /**
      * Value
      */
@@ -666,6 +671,22 @@ export type Problem = {
 };
 
 /**
+ * RecoveryCount
+ *
+ * How often the held-out adversary found the real value: in `found` of `attempts` attempts.
+ */
+export type RecoveryCount = {
+    /**
+     * Attempts
+     */
+    attempts: number;
+    /**
+     * Found
+     */
+    found: number;
+};
+
+/**
  * Reliability
  *
  * Calibrated reliability — point estimate + interval, 0..1 (the UI renders %).
@@ -704,7 +725,8 @@ export type RemediationCreate = {
 /**
  * RemediationRead
  *
- * A proven, advise-only remediation; `within_noise`/`cant_break` are honest non-success.
+ * An advise-only remediation. `proven`: at least one option is. `within_noise`: the attempts
+ * show no clear change, or were not counted. `cant_break`: no edit was found.
  */
 export type RemediationRead = {
     /**

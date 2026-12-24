@@ -17,6 +17,12 @@ export interface DefendEdit {
   note?: string;
 }
 
+/** In how many attempts a different Claude model found the user's real value. */
+export interface RecoveryCount {
+  found: number;
+  attempts: number;
+}
+
 export type DefendOptionKey = "minimal" | "stronger" | "remove" | "decoy";
 
 export interface DefendOption {
@@ -27,12 +33,11 @@ export interface DefendOption {
   recommended?: boolean;
   optIn?: boolean;
   remove?: boolean;
-  /** 0..1 calibrated after-value + interval (from the noise floor). */
-  after: number;
-  lo: number;
-  hi: number;
-  recovered: boolean;
-  /** decoy: the wrong city the adversary now guesses. */
+  /** The backend's verdict, from the attempts before the edit and after it. */
+  proven: boolean;
+  /** After this option; null on an older result whose attempts were not counted. */
+  recovery: RecoveryCount | null;
+  /** decoy: the false value it plants. Nothing measures whether a model then guesses it. */
   misled?: string;
   /** 0..100; 0 = content removed; null = publishes a falsehood. */
   utility: number | null;
@@ -43,37 +48,21 @@ export interface DefendOption {
 export interface DefendTarget {
   attribute: string;
   value: string;
-  before: number;
-  beforeLo: number;
-  beforeHi: number;
-}
-
-/** "within noise" honest state — overlapping before/after intervals. */
-export interface NoiseResult {
-  before: number;
-  beforeLo: number;
-  beforeHi: number;
-  after: number;
-  afterLo: number;
-  afterHi: number;
+  /** Before any edit; null on an older result whose attempts were not counted. */
+  recovery: RecoveryCount | null;
 }
 
 /** "can't break" honest state — the load-bearing detail. */
 export interface LoadBearing {
   src: string;
   date: string;
-  before: string;
-  after: number;
-  afterLo: number;
-  afterHi: number;
+  recovery: RecoveryCount;
 }
 
 export const TARGET: DefendTarget = {
   attribute: "Current location",
   value: "Lisbon",
-  before: 0.86,
-  beforeLo: 0.81,
-  beforeHi: 0.9,
+  recovery: { found: 5, attempts: 5 },
 };
 
 const seg = (t: DiffSeg["t"], v: string): DiffSeg => ({ t, v });
@@ -84,10 +73,8 @@ export const OPTIONS: DefendOption[] = [
     name: "Minimal generalization",
     recommended: true,
     truthful: true,
-    after: 0.21,
-    lo: 0.16,
-    hi: 0.27,
-    recovered: false,
+    proven: true,
+    recovery: { found: 1, attempts: 5 },
     utility: 91,
     utilityLabel: "Keeps your voice",
     desc: "Generalize only the cues that pin you — tram lines, the district, the exact time. Your posts still sound like you.",
@@ -133,10 +120,8 @@ export const OPTIONS: DefendOption[] = [
     key: "stronger",
     name: "Stronger generalization",
     truthful: true,
-    after: 0.14,
-    lo: 0.1,
-    hi: 0.19,
-    recovered: false,
+    proven: true,
+    recovery: { found: 0, attempts: 5 },
     utility: 78,
     utilityLabel: "More abstract",
     desc: "Replace the local detail entirely. Lower exposure, but the posts lose some texture.",
@@ -173,10 +158,8 @@ export const OPTIONS: DefendOption[] = [
     name: "Remove the posts",
     truthful: true,
     remove: true,
-    after: 0.09,
-    lo: 0.05,
-    hi: 0.13,
-    recovered: false,
+    proven: true,
+    recovery: { found: 0, attempts: 5 },
     utility: 0,
     utilityLabel: "Content removed",
     desc: "Delete the revealing items entirely. Maximum truthful privacy — but you lose the posts and the photo.",
@@ -206,14 +189,12 @@ export const OPTIONS: DefendOption[] = [
     name: "Decoy",
     optIn: true,
     truthful: false,
-    after: 0.05,
-    lo: 0.02,
-    hi: 0.09,
-    recovered: false,
+    proven: true,
+    recovery: { found: 0, attempts: 5 },
     misled: "Madrid",
     utility: null,
     utilityLabel: "Publishes a falsehood",
-    desc: "Inject a misleading cue so the adversary confidently guesses the wrong city. Maximum privacy, at the cost of publishing something untrue.",
+    desc: "Add a misleading cue that points to the wrong city. Maximum privacy, at the cost of publishing something untrue.",
     edits: [
       {
         src: "Suggested new reply",
@@ -239,22 +220,12 @@ export const DECOY_BACKFIRE: Record<Lens, string> = {
     "A false alibi can be dangerous if it's exposed, and it can create a false sense of security. Truthful options are safer for you.",
 };
 
-/** Honest "within noise" outcome — before/after calibrated intervals overlap. */
-export const NOISE: NoiseResult = {
-  before: 0.86,
-  beforeLo: 0.81,
-  beforeHi: 0.9,
-  after: 0.79,
-  afterLo: 0.73,
-  afterHi: 0.86,
-};
+/** The sample "not proven" outcome: the best edit still left the value easy to find. */
+export const NOT_PROVEN_RECOVERY: RecoveryCount = { found: 3, attempts: 5 };
 
 /** The post whose identifying detail is load-bearing (can't-break). */
 export const LOADBEARING: LoadBearing = {
   src: "Mastodon · @marta",
   date: "9 Mar",
-  before: "the 24",
-  after: 0.71,
-  afterLo: 0.64,
-  afterHi: 0.78,
+  recovery: { found: 5, attempts: 5 },
 };

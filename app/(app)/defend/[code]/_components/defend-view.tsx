@@ -14,7 +14,7 @@ import { RunProgress } from "@/components/states/run-progress";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import {
-  NOISE,
+  NOT_PROVEN_RECOVERY,
   type DefendOption,
   type DefendOptionKey,
   type DefendTarget,
@@ -67,7 +67,7 @@ export function DefendView({
   const truthful = options.filter((o) => o.key !== "decoy");
   // A proven run opens on the lightest option that worked, not on one that did not.
   const [selectedKey, setSelectedKey] = useState<DefendOptionKey>(
-    (live && truthful.find((o) => !o.recovered)?.key) || "minimal",
+    truthful.find((o) => o.proven)?.key ?? "minimal",
   );
   const [decoyEnabled, setDecoyEnabled] = useState(false);
   const [dialog, setDialog] = useState<DecoyDialog>(null);
@@ -75,12 +75,10 @@ export function DefendView({
 
   const opt = options.find((o) => o.key === selectedKey) ?? truthful.at(0);
   const subject = label.toLowerCase();
-  // The backend proves a run, not each option: an option counts only if its run was proven and
-  // the adversary no longer recovered the value with it. The demo's samples are all proven.
-  const optProven = !live || (initialState === "loaded" && opt?.recovered === false);
-  // The option that lowered the number most stands for a run in which none was proven.
+  // The option found least often stands for a run in which none was proven; the lighter on a tie.
+  const finds = (o: DefendOption) => o.recovery?.found ?? Infinity;
   const best = truthful.length
-    ? truthful.reduce((lowest, o) => (o.after < lowest.after ? o : lowest))
+    ? truthful.reduce((fewest, o) => (finds(o) < finds(fewest) ? o : fewest))
     : undefined;
   // Every source item is gone: the measured result stands, but there is nothing left to quote.
   const editsDiscarded =
@@ -121,7 +119,7 @@ export function DefendView({
   else if (opt?.key === "decoy") diffMeta = "decoy suggestion";
 
   let runNote =
-    "Pick how far to go on the privacy ⁄ utility frontier; the proven result updates below.";
+    "Pick how far to go on the privacy ⁄ utility frontier; the test result updates below.";
   if (view === "loading") runNote = "Running the rewrite-and-prove loop now.";
   else if (view === "unproven" || view === "nomeaning") runNote = "Here's the honest outcome.";
   else if (view === "discarded" || view === "empty") runNote = "";
@@ -152,8 +150,8 @@ export function DefendView({
             <div className="prove-line">
               <Icon name="shield-check" size={15} />{" "}
               <span>
-                <b>Proving against an independent adversary</b> — a different model re-attacks your
-                edited content, blind to the change.
+                <b>Testing against a different Claude model</b> — it tries to find the value in your
+                edited content and is not told what was changed.
               </span>
             </div>
           </div>
@@ -172,7 +170,11 @@ export function DefendView({
         )}
 
         {view === "unproven" && !live && (
-          <NotProvenResult subject={subject} result={NOISE} recovered>
+          <NotProvenResult
+            subject={subject}
+            before={target?.recovery ?? null}
+            after={NOT_PROVEN_RECOVERY}
+          >
             <DemoNextSteps
               onStronger={() => {
                 setSelectedKey("stronger");
@@ -187,18 +189,7 @@ export function DefendView({
         )}
 
         {view === "unproven" && live && target && best && (
-          <NotProvenResult
-            subject={subject}
-            result={{
-              before: target.before,
-              beforeLo: target.beforeLo,
-              beforeHi: target.beforeHi,
-              after: best.after,
-              afterLo: best.lo,
-              afterHi: best.hi,
-            }}
-            recovered={best.recovered}
-          >
+          <NotProvenResult subject={subject} before={target.recovery} after={best.recovery}>
             <Button
               onClick={() => {
                 setSelectedKey(best.key);
@@ -251,7 +242,7 @@ export function DefendView({
 
         {view === "loaded" && opt && target && (
           <>
-            <Hero opt={opt} target={target} subject={subject} proven={optProven} />
+            <Hero opt={opt} target={target} subject={subject} />
 
             <p className="section-label">Privacy ⁄ utility frontier</p>
             <p className="section-hint">
@@ -310,8 +301,8 @@ export function DefendView({
               <Icon name="shield-alert" className="nofalse-ic" size={20} />
               <div className="nofalse-body">
                 <b className="nofalse-lead">No false safety.</b>{" "}
-                {optProven
-                  ? `This is evidence, not proof. One independent adversary could no longer recover your ${subject} — a stronger or future model still might, and copies`
+                {opt.proven
+                  ? `This is evidence, not a guarantee. It was tested against one Claude model; a stronger or future model could still find your ${subject}. Copies`
                   : `This option is not proven to protect your ${subject}. Copies`}{" "}
                 others already saved (screenshots, archives, reposts) can&rsquo;t be recalled.
                 Reducing exposure is not erasing it.
@@ -319,8 +310,8 @@ export function DefendView({
                   <>
                     {" "}
                     <b>
-                      Because safety matters most for you, treat this as lowered risk, never a
-                      guarantee.
+                      Because safety matters most for you, treat this as{" "}
+                      {opt.proven ? "lowered risk, never a guarantee." : "no change."}
                     </b>
                   </>
                 )}

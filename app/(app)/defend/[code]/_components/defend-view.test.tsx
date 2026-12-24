@@ -24,7 +24,7 @@ const props = {
 const DISCARDED_OPTIONS = [{ ...OPTIONS[0], edits: [{ src: "item", date: "", discarded: true }] }];
 
 // Rendering DefendView transitively covers hero, frontier-option, diff-item, diff-text,
-// interval-compare, cant-break, not-proven, decoy-dialogs.
+// recovery-compare, cant-break, not-proven, decoy-dialogs.
 describe("DefendView", () => {
   it("loaded: renders the break-this-inference screen", () => {
     render(<DefendView {...props} initialState="loaded" />);
@@ -68,7 +68,7 @@ describe("DefendView", () => {
     render(<DefendView {...props} live options={DISCARDED_OPTIONS} initialState="loaded" />);
     expect(screen.getByRole("heading", { name: "Original text deleted" })).toBeInTheDocument();
     expect(screen.getByText(/No false safety/)).toBeInTheDocument();
-    expect(screen.getByText(TARGET.before.toFixed(2))).toBeInTheDocument();
+    expect(screen.getByText("Attempts that found it")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Copy|Download/ })).not.toBeInTheDocument();
   });
 
@@ -85,52 +85,78 @@ describe("DefendView", () => {
     );
   });
 
-  it("live, not proven: shows the user's own numbers and never claims a win", async () => {
+  it("live, not proven: shows the user's own counts and never claims a win", async () => {
     const user = userEvent.setup();
-    const target = {
-      attribute: "Occupation",
-      value: "Nurse",
-      before: 0.52,
-      beforeLo: 0.45,
-      beforeHi: 0.6,
-    };
-    const option = { ...OPTIONS[0], after: 0.49, lo: 0.41, hi: 0.57, recovered: true };
     render(
       <DefendView
         {...props}
         live
         code="occupation"
         label="Occupation"
-        target={target}
-        options={[option]}
+        target={{ attribute: "Occupation", value: "Nurse", recovery: { found: 4, attempts: 5 } }}
+        options={[{ ...OPTIONS[0], proven: false, recovery: { found: 2, attempts: 5 } }]}
         initialState="unproven"
       />,
     );
-    expect(screen.getByText("Your occupation is still recoverable.")).toBeInTheDocument();
-    expect(screen.getByText(/\[0\.45–0\.60\]/)).toBeInTheDocument();
-    expect(screen.getByText(/\[0\.41–0\.57\]/)).toBeInTheDocument();
+    expect(screen.getByText("Your occupation can still be found.")).toBeInTheDocument();
+    expect(screen.getByText("4 of 5")).toBeInTheDocument();
+    expect(screen.getByText("2 of 5")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /See the tested options/ }));
-    expect(screen.getByText("still recover your occupation")).toBeInTheDocument();
+    expect(screen.getByText("still found your occupation")).toBeInTheDocument();
     expect(
       screen.getByText(/This option is not proven to protect your occupation/),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/no longer recover|Proven by|Beats run-to-run|your city/)).toBeNull();
+    expect(screen.queryByText(/did not find|Proven against|your city/)).toBeNull();
   });
 
-  it("live, not proven: the way on never lands on the decoy, however low its number", async () => {
+  it("live, not found but not proven: says the change is not proven", async () => {
     const user = userEvent.setup();
-    const decoy = { ...OPTIONS[3], key: "decoy" as const, after: 0.01 };
-    const light = { ...OPTIONS[0], recovered: true };
+    const target = { ...TARGET, recovery: { found: 3, attempts: 5 } };
+    const option = { ...OPTIONS[1], proven: false, recovery: { found: 0, attempts: 5 } };
+    render(
+      <DefendView {...props} live target={target} options={[option]} initialState="unproven" />,
+    );
+    expect(screen.queryByText(/can still be found/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: /See the tested options/ }));
+    expect(screen.getByText("the change is not proven")).toBeInTheDocument();
+    expect(screen.queryByText(/Proven against/)).toBeNull();
+  });
+
+  it("live, attempts never counted: says there is no result, and shows no numbers", async () => {
+    const user = userEvent.setup();
+    const target = { ...TARGET, recovery: null };
+    const option = { ...OPTIONS[0], proven: false, recovery: null };
+    render(
+      <DefendView {...props} live target={target} options={[option]} initialState="unproven" />,
+    );
+    expect(screen.getByText(/does not show whether any of the tested edits work/)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: /See the tested options/ }));
+    expect(screen.getByText("it does not show whether this option works")).toBeInTheDocument();
+    expect(screen.queryByText("Attempts that found it")).toBeNull();
+  });
+
+  it("live, not proven: the way on never lands on the decoy, however rarely it was found", async () => {
+    const user = userEvent.setup();
+    const light = { ...OPTIONS[0], proven: false, recovery: { found: 3, attempts: 5 } };
+    const decoy = { ...OPTIONS[3], proven: false, recovery: { found: 2, attempts: 5 } };
     render(<DefendView {...props} live options={[light, decoy]} initialState="unproven" />);
     await user.click(screen.getByRole("button", { name: /See the tested options/ }));
     expect(screen.getByRole("radio", { name: new RegExp(light.name) })).toBeChecked();
   });
 
   it("live, proven: opens on an option that worked", () => {
-    const light = { ...OPTIONS[0], recovered: true };
+    const light = { ...OPTIONS[0], proven: false, recovery: { found: 3, attempts: 5 } };
     render(<DefendView {...props} live options={[light, OPTIONS[1]]} initialState="loaded" />);
-    expect(screen.getByText("no longer recover your current location")).toBeInTheDocument();
+    expect(screen.getByText("did not find your current location")).toBeInTheDocument();
+  });
+
+  it("proven with one find: still says the value was found once", () => {
+    render(<DefendView {...props} live initialState="loaded" />);
+    expect(screen.getByText("found your current location").parentElement).toHaveTextContent(
+      "With this option, a different Claude model found your current location in only 1 of 5 attempts.",
+    );
+    expect(screen.queryByText("not found")).toBeNull();
   });
 
   it("names the attribute it was given, and labels only sample data as demo data", () => {

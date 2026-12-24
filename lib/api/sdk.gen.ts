@@ -111,6 +111,9 @@ export const downloadExportV1AccountExportRunIdGet = <ThrowOnError extends boole
  * Set Retention
  *
  * Set the retention window (`retain` | `discard`); returns the updated account.
+ *
+ * `discard` is saved but not applied yet: for now content is deleted when its retention window
+ * ends, whichever is chosen, so a client must not present it as active.
  */
 export const setRetentionV1AccountRetentionPut = <ThrowOnError extends boolean = false>(options: Options<SetRetentionV1AccountRetentionPutData, ThrowOnError>): RequestResult<SetRetentionV1AccountRetentionPutResponses, SetRetentionV1AccountRetentionPutErrors, ThrowOnError> => (options.client ?? client).put<SetRetentionV1AccountRetentionPutResponses, SetRetentionV1AccountRetentionPutErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

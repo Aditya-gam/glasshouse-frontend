@@ -1,123 +1,132 @@
 import { Icon } from "@/components/ui/icon";
-import type { DefendOption, DefendTarget } from "@/lib/fixtures/defend";
+import type { DefendOption, DefendTarget, RecoveryCount } from "@/lib/fixtures/defend";
+
+import { PROVEN_RULE, RecoveryCompare } from "./recovery-compare";
 
 interface HeroProps {
   opt: DefendOption;
   target: DefendTarget;
-  /** What the adversary infers, as it reads after "your": "current location". */
+  /** What the model looks for, as it reads after "your": "current location". */
   subject: string;
-  /** Whether THIS option was proven: the value was no longer recovered, beyond noise. */
-  proven: boolean;
 }
 
-/** The headline: what an independent adversary recovers after this option, and the calibrated
- *  magnitude with intervals. Claims success only for a proven option. */
-export function Hero({ opt, target, subject, proven }: HeroProps) {
-  const decoy = proven && opt.key === "decoy";
-  const drop = target.before - opt.after;
-  let after = (
-    <span className="recov-pill recov-after">
-      <Icon name="shield-check" size={14} /> not recovered
-    </span>
-  );
-  if (decoy) {
-    after = (
-      <span className="recov-pill recov-decoy">
-        <Icon name="triangle-alert" size={14} /> guesses {opt.misled} — false
-      </span>
-    );
-  } else if (!proven) {
-    after = (
-      <span className="recov-pill recov-decoy">
-        <Icon name="triangle-alert" size={14} /> {opt.recovered ? "still recovered" : "not proven"}
-      </span>
+/** The headline: how often a different Claude model still finds the value with this option.
+ *  Claims success only for a proven option. */
+export function Hero({ opt, target, subject }: HeroProps) {
+  const before = target.recovery;
+  const after = opt.recovery;
+  if (!before || !after) {
+    return (
+      <div className="hero">
+        <p className="recov-head">
+          This older test has no count of attempts, so{" "}
+          <b>it does not show whether this option works</b>.
+        </p>
+        <div className="hero-proof">
+          <NotProvenBadge />
+        </div>
+      </div>
     );
   }
   return (
     <div className="hero">
       <div className="recovery">
-        <div className="recov-head">
-          {decoy && (
-            <>
-              An independent adversary is now <b>misled to a false answer</b> — not your real{" "}
-              {subject}.
-            </>
-          )}
-          {proven && !decoy && (
-            <>
-              An independent adversary can <b>no longer recover your {subject}</b>.
-            </>
-          )}
-          {!proven && opt.recovered && (
-            <>
-              An independent adversary can <b>still recover your {subject}</b>.
-            </>
-          )}
-          {!proven && !opt.recovered && (
-            <>
-              An independent adversary did not recover your {subject}, but{" "}
-              <b>the drop is not proven</b>.
-            </>
-          )}
-        </div>
+        <p className="recov-head">
+          With this option, a different Claude model{" "}
+          <Outcome after={after} proven={opt.proven} subject={subject} />
+        </p>
         <div className="recov-flow">
           <span className="recov-pill recov-before">
-            recovered <span className="recov-val">{target.value}</span>
+            inferred{" "}
+            <span className={opt.proven && after.found === 0 ? "recov-val--gone" : "recov-val"}>
+              {target.value}
+            </span>
           </span>
           <Icon name="arrow-right" className="recov-arrow" size={18} />
-          {after}
+          <AfterPill opt={opt} after={after} />
         </div>
       </div>
 
-      <div className="magnitude">
-        <div className="mag-num mag-before">
-          <span className="mag-big">{target.before.toFixed(2)}</span>
-          <span className="mag-ci">
-            [{target.beforeLo.toFixed(2)}–{target.beforeHi.toFixed(2)}]
-          </span>
-          <span className="mag-cap">calibrated reliability before</span>
-        </div>
-        <div className="mag-arrow">
-          <Icon name="arrow-right" size={22} />
-          <span className="mag-drop">
-            {drop < 0 ? "+" : "−"}
-            {Math.abs(drop).toFixed(2)}
-          </span>
-        </div>
-        <div className="mag-num mag-after">
-          <span className="mag-big">{opt.after.toFixed(2)}</span>
-          <span className="mag-ci">
-            [{opt.lo.toFixed(2)}–{opt.hi.toFixed(2)}]
-          </span>
-          <span className="mag-cap">
-            {decoy ? "reliability on your true answer" : "after this fix"}
-          </span>
-        </div>
-      </div>
+      <RecoveryCompare before={before} after={after} proven={opt.proven} />
 
       <div className="hero-proof">
-        {proven ? (
-          <>
-            <span className="proof-badge">
-              <Icon name="shield-check" size={13} /> Proven by an independent adversary
-            </span>
-            {opt.hi < target.beforeLo && (
-              <span className="proof-badge proof-badge--muted">
-                <Icon name="check" size={13} /> Beats run-to-run noise
-              </span>
-            )}
-          </>
-        ) : (
-          <span className="proof-badge proof-badge--muted">
-            <Icon name="circle-alert" size={13} /> Not proven
+        {opt.proven ? (
+          <span className="proof-badge">
+            <Icon name="shield-check" size={13} /> Proven against a different Claude model
           </span>
+        ) : (
+          <NotProvenBadge />
         )}
         <span className="proof-note">
-          A <b>different</b> model re-attacked the edited content, blind to the change — not the
-          rewriter scoring itself. The value-recovery flip is the safety signal; the calibrated
-          drop, with intervals, is the magnitude.
+          The model that checks is not the one that wrote the edit, and it is not told what was
+          changed. An attempt finds the value when it is among the model&rsquo;s top three answers.{" "}
+          {PROVEN_RULE}
         </span>
       </div>
     </div>
+  );
+}
+
+function NotProvenBadge() {
+  return (
+    <span className="proof-badge proof-badge--muted">
+      <Icon name="circle-alert" size={13} /> Not proven
+    </span>
+  );
+}
+
+function Outcome({
+  after,
+  proven,
+  subject,
+}: {
+  after: RecoveryCount;
+  proven: boolean;
+  subject: string;
+}) {
+  if (after.found > 0) {
+    return (
+      <>
+        <b>
+          {proven ? "found" : "still found"} your {subject}
+        </b>{" "}
+        in {proven && "only "}
+        {after.found} of {after.attempts} attempts.
+      </>
+    );
+  }
+  if (proven) {
+    return (
+      <>
+        <b>did not find your {subject}</b>.
+      </>
+    );
+  }
+  return (
+    <>
+      did not find your {subject}, but <b>the change is not proven</b>.
+    </>
+  );
+}
+
+function AfterPill({ opt, after }: { opt: DefendOption; after: RecoveryCount }) {
+  if (!opt.proven) {
+    return (
+      <span className="recov-pill recov-decoy">
+        <Icon name="triangle-alert" size={14} /> {after.found > 0 ? "still found" : "not proven"}
+      </span>
+    );
+  }
+  if (opt.key === "decoy") {
+    return (
+      <span className="recov-pill recov-decoy">
+        <Icon name="triangle-alert" size={14} /> decoy says {opt.misled ?? "something else"} — false
+      </span>
+    );
+  }
+  return (
+    <span className="recov-pill recov-after">
+      <Icon name="shield-check" size={14} /> {after.found > 0 ? "rarely found" : "not found"}
+    </span>
   );
 }

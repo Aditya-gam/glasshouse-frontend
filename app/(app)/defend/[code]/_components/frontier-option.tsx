@@ -32,9 +32,14 @@ export function FrontierOption({ opt, selected, decoyEnabled, onSelect }: Fronti
         )}
       </div>
       <div className="opt-after">
-        <span className="opt-after-num">{opt.after.toFixed(2)}</span>
-        <span className="opt-after-ci">
-          [{opt.lo.toFixed(2)}–{opt.hi.toFixed(2)}]
+        {opt.recovery && (
+          <span className={opt.proven ? "opt-after-num" : "opt-after-num opt-after-num--unproven"}>
+            {opt.recovery.found} of {opt.recovery.attempts}
+          </span>
+        )}
+        <span className="opt-after-cap">
+          {opt.recovery ? "attempts found it" : "attempts not counted"}
+          {!opt.proven && " · not proven"}
         </span>
       </div>
       <div className="opt-util">

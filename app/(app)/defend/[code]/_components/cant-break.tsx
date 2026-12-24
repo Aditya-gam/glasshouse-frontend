@@ -20,7 +20,7 @@ export function CantBreakResult({
       <h2 className="result-head">No small edit breaks this without changing what you said</h2>
       <p className="result-body">
         The detail that pins your city is the same detail that makes the post worth posting.
-        Generalizing it enough to fool an independent adversary would{" "}
+        Generalizing it enough to hide your city from a different Claude model would{" "}
         <b>change what you actually said</b> — so we won&rsquo;t pretend a light edit works here.
       </p>
       <div className="lb">
@@ -60,13 +60,13 @@ export function CantBreakResult({
             <span className="path2-t">Accept residual exposure</span>
           </div>
           <div className="path2-residual">
-            <span className="pr-num">{lb.after.toFixed(2)}</span>
-            <span className="pr-ci">
-              [{lb.afterLo.toFixed(2)}–{lb.afterHi.toFixed(2)}]
+            <span className="pr-num">
+              {lb.recovery.found} of {lb.recovery.attempts}
             </span>
+            <span className="pr-cap">attempts found it</span>
           </div>
           <p className="path2-d">
-            Keep the post as-is. Your city stays recoverable at this calibrated reliability —{" "}
+            Keep the post as-is. Your city can still be found —{" "}
             <b>an honest residual, not a safe state.</b>
           </p>
           <Button variant="secondary" onClick={onAccept}>
