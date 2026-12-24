@@ -136,9 +136,14 @@ production. The repo is **zero-config**: Vercel auto-detects Next.js, picks Node
 2. Add the environment variables below for **Production** and **Preview**.
 3. Deploy. PRs then build preview URLs automatically.
 
-**Before connecting a deployment to a real backend:** the consent text `2026-10-12` promises that
-imported content is deleted after 180 days. The backend's deletion job (W4) must be running first.
-Until then, deploy with `DEMO_MODE=1`.
+**Before connecting a deployment to a real backend:** the consent text `2026-12-22` is true only when
+all of these hold. Until then, deploy with `DEMO_MODE=1`.
+
+- The backend's `current_policy_version` is `2026-12-22`.
+- Every model call goes to Claude at Anthropic, under its standard 30-day retention.
+- Imported content is deleted after 180 days (W4), and `DELETED_LOGIN_DAYS` is at most 30.
+- Database backups, off-provider copies included, are kept for at most 7 days.
+- `GEONAMES_USERNAME` is unset: GeoNames would be a recipient the text does not name.
 
 **Upload size:** uploads pass through this app, and Vercel refuses request bodies over
 [4.5 MB](https://vercel.com/docs/functions/limitations#request-body-size) by default. The backend

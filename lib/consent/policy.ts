@@ -23,6 +23,8 @@ export interface ConsentPolicy {
     /** How long content and findings are kept. Absent before 2026-10-12. */
     retention?: string;
     withdraw: string;
+    /** What remains after the account is deleted. Absent before 2026-12-22. */
+    deletion?: string;
   };
   /** Required: the self-audit purpose (wire purpose `self_audit`). */
   selfAudit: ConsentPointCopy;
@@ -87,16 +89,71 @@ const POLICY_2026_10_12: ConsentPolicy = {
   },
 };
 
+/**
+ * Approved by Aditya on 2026-12-23. Names Anthropic, says what stays after a deletion, and what is
+ * not saved without special-category consent. Every sentence states what the backend does, so a
+ * change there (recipients, 180 days, 30 days, backups) needs a new version here first.
+ */
+const POLICY_2026_12_22: ConsentPolicy = {
+  kv: {
+    purpose: "Show you what others could work out about you from what you have posted.",
+    data:
+      "The posts and comments you import. We store the posts encrypted. Quotes, suggested edits " +
+      "and findings made from them do not get that extra encryption. We do not write your content " +
+      "to our logs.",
+    recipients:
+      "Anthropic, the company that makes the Claude AI models, receives your posts to run the " +
+      "analysis. It deletes them within 30 days, or keeps them longer if its usage policy or the " +
+      "law requires it.",
+    retention:
+      "Your posts, and the quotes, explanations and suggested edits made from them, are deleted " +
+      "180 days after you import them. Importing a post again restarts the 180 days. Findings are " +
+      "kept until you delete your account.",
+    withdraw:
+      "Anytime, in Account. This stops new audits and uploads. It does not delete anything.",
+    deletion:
+      "We delete your data and your encryption key. We still keep a coded record of the deleted " +
+      "login for 30 days, so that a late message cannot recreate the account. We also keep log " +
+      "entries of consent changes, exports and the deletion, which no longer point to you. " +
+      "Database backups can hold your data for up to 7 more days.",
+  },
+  selfAudit: {
+    title: "I'm auditing my own footprint",
+    body:
+      "I understand that this processes posts I control to show what others could infer about me, " +
+      "and that Anthropic receives them to run the analysis.",
+  },
+  art9: {
+    title: "I explicitly consent to special-category data",
+    body:
+      "Your posts may reveal your birthplace, which can relate to ethnic origin. GDPR Article 9 " +
+      "gives this kind of data extra protection. If you tick this, we save and show the birthplace " +
+      "the audit works out, and the written explanations for all findings. You can withdraw this " +
+      "in Account: that hides them but does not delete them.",
+    declinedNote:
+      "If you leave it unticked, Anthropic still receives the same posts, and its model may still " +
+      "work out your birthplace. We do not save that, or any written explanation. To get them " +
+      "later, grant this in Account and run a new audit.",
+  },
+  noFalseSafety: POLICY_2026_10_11.noFalseSafety,
+  alert: {
+    title: "No false safety",
+    body:
+      "Even after you act, we only say how often a second Claude model could still work out the " +
+      "answer. We never say that it is “safe”.",
+  },
+};
+
 export const CONSENT_POLICIES: Record<string, ConsentPolicy> = {
   "2026-10-11": POLICY_2026_10_11,
   "2026-10-12": POLICY_2026_10_12,
+  "2026-12-22": POLICY_2026_12_22,
 };
 
 /**
  * The newest version this build ships text for. The backend must be configured with it.
  *
- * RELEASE CONDITION: do not take consent from real users under 2026-10-12 until the backend
- * deletes imported content after 180 days (W4). The text promises it. Also in the README's
- * deploy steps.
+ * RELEASE CONDITION: do not take consent from real users under 2026-12-22 until everything it says
+ * is true of the deployment. The list is in the README's deploy steps.
  */
-export const LATEST_POLICY_VERSION = "2026-10-12";
+export const LATEST_POLICY_VERSION = "2026-12-22";

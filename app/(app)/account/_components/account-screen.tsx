@@ -607,7 +607,8 @@ export function AccountScreen({
                   <p className="unavailable">
                     You have not granted the special-category consent, so the file leaves out
                     special-category findings and all written explanations. To include them, grant
-                    it before you request the bundle.
+                    it before you request the bundle. Any that were not saved need a new audit
+                    first.
                   </p>
                 )}
               </div>
@@ -719,15 +720,30 @@ export function AccountScreen({
             <DialogDescription>You can revoke it anytime.</DialogDescription>
           </DialogHeader>
           {policy ? (
-            <div className="grant-text">
+            // Scrolls on small screens, so it must be reachable from the keyboard.
+            <div className="grant-text" tabIndex={0} role="region" aria-label="Consent text">
               {dialog === "grant-art9_inference" ? (
-                <p>{policy.art9.body}</p>
+                <>
+                  <p>{policy.art9.body}</p>
+                  <p>{policy.art9.declinedNote}</p>
+                </>
               ) : (
                 <>
                   <p>{policy.selfAudit.body}</p>
-                  <p>{policy.kv.data}.</p>
-                  {policy.kv.recipients && <p>{policy.kv.recipients}.</p>}
-                  {policy.kv.retention && <p>{policy.kv.retention}.</p>}
+                  {[
+                    ["Data", policy.kv.data],
+                    ["Shared with", policy.kv.recipients],
+                    ["Kept for", policy.kv.retention],
+                    ["Withdraw", policy.kv.withdraw],
+                    ["If you delete your account", policy.kv.deletion],
+                  ].map(
+                    ([label, text]) =>
+                      text && (
+                        <p key={label}>
+                          <b>{label}:</b> {text}
+                        </p>
+                      ),
+                  )}
                 </>
               )}
             </div>

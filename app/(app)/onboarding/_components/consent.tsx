@@ -89,6 +89,7 @@ export function Consent({ headingRef, policy, consents, toggle }: ConsentProps) 
         {policy.kv.recipients && <Kv k="Shared with">{policy.kv.recipients}</Kv>}
         {policy.kv.retention && <Kv k="Kept for">{policy.kv.retention}</Kv>}
         <Kv k="Withdraw">{policy.kv.withdraw}</Kv>
+        {policy.kv.deletion && <Kv k="If you delete your account">{policy.kv.deletion}</Kv>}
       </dl>
       <fieldset className="consents">
         <legend className="sr-only">Consents — two required, one optional</legend>
