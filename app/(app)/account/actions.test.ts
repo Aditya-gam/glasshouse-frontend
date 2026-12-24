@@ -4,12 +4,16 @@ import { describe, expect, it, vi } from "vitest";
 
 import { server } from "@/lib/mocks/node";
 
-const { getToken } = vi.hoisted(() => ({
+const { has, getToken } = vi.hoisted(() => ({
+  has: vi.fn<(check: unknown) => boolean>(() => true),
   getToken: vi.fn<() => Promise<string | null>>(async () => "test-jwt"),
 }));
 
 vi.mock("server-only", () => ({}));
-vi.mock("@clerk/nextjs/server", () => ({ auth: async () => ({ getToken }) }));
+vi.mock("@clerk/nextjs/server", () => ({
+  auth: async () => ({ userId: "user_1", has, getToken }),
+  reverificationError: (level: string) => ({ clerk_error: { reason: level } }),
+}));
 
 import {
   eraseAccountAction,
@@ -194,6 +198,19 @@ describe("eraseAccountAction (ok:true is what lets the caller remove the sign-in
   it("reports success on the backend's 204", async () => {
     server.use(http.delete(`${BASE}/v1/account`, () => new HttpResponse(null, { status: 204 })));
     await expect(eraseAccountAction()).resolves.toEqual({ ok: true });
+  });
+
+  it("erases nothing until the user has confirmed their identity again", async () => {
+    has.mockReturnValueOnce(false);
+    let erased = false;
+    server.use(
+      http.delete(`${BASE}/v1/account`, () => {
+        erased = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    expect(await eraseAccountAction()).not.toHaveProperty("ok");
+    expect(erased).toBe(false);
   });
 
   it.each([

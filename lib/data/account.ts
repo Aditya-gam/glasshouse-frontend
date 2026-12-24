@@ -2,7 +2,7 @@ import "server-only";
 
 import { LATEST_POLICY_VERSION } from "@/lib/consent/policy";
 import { getAccount } from "@/lib/dal/account";
-import { isDemoMode, requireSignIn } from "@/lib/dal/backend";
+import { BackendError, isDemoMode, requireSignIn } from "@/lib/dal/backend";
 import { CONNECTED_ACCOUNTS, type ConnectedAccount } from "@/lib/fixtures/account";
 import type { IconName } from "@/lib/icons";
 import type { AccountInfo } from "@/lib/schemas/account";
@@ -49,12 +49,21 @@ const DEMO_ACCOUNT: AccountInfo = {
 /**
  * The Account screen's data (`GET /v1/account`, W1), or the demo standing in demo mode. Needs a
  * signed-in user but no `self_audit` consent: data rights do not depend on consent.
+ *
+ * Null when the backend accepts the sign-in but has no such user (erased, or not created yet).
  */
-export async function getAccountOverview(): Promise<AccountOverview> {
+export async function getAccountOverview(): Promise<AccountOverview | null> {
   if (isDemoMode()) {
     return { account: DEMO_ACCOUNT, connections: CONNECTED_ACCOUNTS, live: false };
   }
   await requireSignIn();
-  const account = await getAccount();
+  const account = await getAccount().catch((error: unknown) => {
+    // The other 401s mean a bad token, which says nothing about whether we hold data.
+    if (error instanceof BackendError && error.status === 401 && error.message === "unknown user") {
+      return null;
+    }
+    throw error;
+  });
+  if (!account) return null;
   return { account, connections: account.connectedAccounts.map(toConnection), live: true };
 }

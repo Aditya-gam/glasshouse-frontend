@@ -1,6 +1,7 @@
 "use client";
 
-import { useClerk, useReverification, useUser } from "@clerk/nextjs";
+import { useReverification, useUser } from "@clerk/nextjs";
+import { isReverificationCancelledError } from "@clerk/nextjs/errors";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -35,6 +36,7 @@ import {
 } from "../actions";
 import { downloadExport } from "./download-export";
 import { SafetySection } from "./safety-section";
+import { useRemoveSignIn } from "./use-remove-sign-in";
 
 import "../account.css";
 
@@ -54,9 +56,10 @@ const EXPORT_POLL_MS = 3000;
 const EXPORT_POLL_MAX = 60; // ~3 minutes at the default interval, then re-request
 
 /** Each deletion that did not go through says what is true of the data and the sign-in. */
-const ERASE_PROBLEMS: Record<"busy" | "unavailable" | "error", string> = {
+const ERASE_PROBLEMS: Record<"busy" | "unavailable" | "cancelled" | "error", string> = {
   busy: "A job is still using your data, so nothing was deleted. Try again when it has finished.",
   unavailable: "Deleting your account is not available yet. Nothing was deleted.",
+  cancelled: "You did not confirm that it is you, so nothing was deleted.",
   error:
     "We could not confirm that your data was deleted. Your sign-in was not removed. Try again.",
 };
@@ -134,7 +137,6 @@ export function AccountScreen({
   const canErase = !live || capabilities.erasure;
   const { lens } = useLens();
   const { user } = useUser();
-  const { signOut } = useClerk();
   const router = useRouter();
   const [account, setAccount] = useState(initial);
   // The text the user must see before a grant is recorded against this same version.
@@ -278,28 +280,12 @@ export function AccountScreen({
       }
     });
 
-  // Clerk asks for a fresh sign-in before it deletes a user; this shows that prompt.
-  const deleteSignIn = useReverification(async () => {
-    await user?.delete();
-    return true;
-  });
+  // Asks the user to confirm it is them before anything is erased.
+  const eraseAccount = useReverification(eraseAccountAction);
+  const removeSignIn = useRemoveSignIn();
 
-  /** D5 step 2: our data is erased, so remove the sign-in and leave. */
-  const removeSignIn = async () => {
-    try {
-      await deleteSignIn();
-    } catch {
-      // No false success: the data is gone, the sign-in is not. Trying again is safe.
-      setIdentityError(true);
-      return;
-    }
-    try {
-      await signOut({ redirectUrl: "/" });
-    } catch {
-      // Identity IS deleted; the session is dead either way — leave the app.
-      router.push("/");
-    }
-  };
+  /** D5 step 2. No false success: if this fails, the data is gone and the sign-in is not. */
+  const finishDeletion = async () => setIdentityError(!(await removeSignIn()));
 
   const confirmDelete = () => {
     setEraseProblem(null);
@@ -313,19 +299,20 @@ export function AccountScreen({
       setEraseProblem("Your sign-in session is not ready. Reload the page and try again.");
       return;
     }
+    setDialog(null); // Clerk's prompt must not open underneath our dialog
     startTransition(async () => {
-      const result = await eraseAccountAction().catch(() => ({
+      const result = await eraseAccount().catch((error: unknown) => ({
         ok: false as const,
-        code: "error" as const,
+        code: isReverificationCancelledError(error) ? ("cancelled" as const) : ("error" as const),
       }));
       // Anything but a confirmed erasure stops here: the sign-in stays, so the user can still
       // reach their data and try again.
       if (!result.ok) {
         setEraseProblem(ERASE_PROBLEMS[result.code]);
+        setDialog("delete");
         return;
       }
-      setDialog(null); // Clerk's prompt must not open underneath our dialog
-      await removeSignIn();
+      await finishDeletion();
     });
   };
 
@@ -687,7 +674,7 @@ export function AccountScreen({
                       type="button"
                       className="link-btn"
                       disabled={pending}
-                      onClick={() => startTransition(removeSignIn)}
+                      onClick={() => startTransition(finishDeletion)}
                     >
                       Remove the sign-in
                     </button>
@@ -700,14 +687,14 @@ export function AccountScreen({
               {!identityError && (
                 <Button
                   className="btn-danger"
-                  disabled={!canErase}
+                  disabled={!canErase || pending}
                   onClick={() => {
                     setDeleteTyped("");
                     setEraseProblem(null);
                     setDialog("delete");
                   }}
                 >
-                  <Icon name="trash-2" size={15} /> Delete account
+                  <Icon name="trash-2" size={15} /> {pending ? "Working…" : "Delete account"}
                 </Button>
               )}
             </div>

@@ -45,8 +45,8 @@ describe("getAccountOverview (live)", () => {
 
     const overview = await getAccountOverview();
 
-    expect(overview.live).toBe(true);
-    expect(overview.connections).toEqual([
+    expect(overview?.live).toBe(true);
+    expect(overview?.connections).toEqual([
       {
         id: "22222222-2222-4222-8222-222222222222",
         icon: "message-square",
@@ -55,5 +55,18 @@ describe("getAccountOverview (live)", () => {
         status: "active",
       },
     ]);
+  });
+
+  it("tells an erased user apart from a sign-in the backend rejects", async () => {
+    const refuse = (title: string) =>
+      server.use(
+        http.get("http://localhost:8000/v1/account", () =>
+          HttpResponse.json({ type: "about:blank", title, status: 401 }, { status: 401 }),
+        ),
+      );
+    refuse("unknown user");
+    await expect(getAccountOverview()).resolves.toBeNull();
+    refuse("invalid token");
+    await expect(getAccountOverview()).rejects.toMatchObject({ status: 401 });
   });
 });

@@ -1,5 +1,6 @@
 "use server";
 
+import { auth, reverificationError } from "@clerk/nextjs/server";
 import { z } from "zod";
 
 import { CONSENT_POLICIES } from "@/lib/consent/policy";
@@ -106,14 +107,22 @@ export async function exportRunStatusAction(input: unknown): Promise<ExportStatu
 
 /** `busy`: a job is still using the account's data, and the backend deleted nothing. */
 export type EraseActionResult = { ok: true } | Failure | { ok: false; code: "busy" };
+/** Clerk's signal to `useReverification`: confirm it is you, then the call is repeated. */
+type ReverificationNeeded = ReturnType<typeof reverificationError<"strict">>;
 
 /**
  * D5 step 1: the backend's synchronous erasure (objects → rows → DEK cascade = the
  * crypto-shred). The CLIENT performs step 2 (Clerk identity deletion + sign-out) only on
  * `ok: true`, which means the backend answered 204. Removing the sign-in while the data is
  * still there would leave data nobody can reach or delete.
+ *
+ * A signed-in user must have confirmed their identity in the last 10 minutes. Clerk asks the same
+ * before it deletes the sign-in, so asking here first means nobody is left with step 1 done and
+ * step 2 refused, and an unattended browser cannot erase an account.
  */
-export async function eraseAccountAction(): Promise<EraseActionResult> {
+export async function eraseAccountAction(): Promise<EraseActionResult | ReverificationNeeded> {
+  const { userId, has } = await auth();
+  if (userId && !has({ reverification: "strict" })) return reverificationError("strict");
   try {
     await eraseAccount();
     return { ok: true };
