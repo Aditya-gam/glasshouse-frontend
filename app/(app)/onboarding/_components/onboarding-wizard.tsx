@@ -55,7 +55,7 @@ export function OnboardingWizard({ policyVersion, policy, live }: OnboardingWiza
   const toggle = (key: ConsentKey) => setConsents((c) => ({ ...c, [key]: !c[key] }));
   // Required to proceed: the self-audit purpose + the no-false-safety acknowledgement.
   // Art. 9 is a separate, OPTIONAL explicit choice (GDPR consent must be freely given,
-  // never bundled) — declining it just keeps special-category findings sealed.
+  // never bundled) — without it, the birthplace and explanations are not saved.
   const required = consents.purpose && consents.noFalse;
   const requiredCount = [consents.purpose, consents.noFalse].filter(Boolean).length;
 
@@ -126,7 +126,7 @@ export function OnboardingWizard({ policyVersion, policy, live }: OnboardingWiza
   } else if (required) {
     footNote = consents.art9
       ? "You can withdraw consent anytime in Account."
-      : "You can continue without the optional Article 9 consent — special-category findings stay sealed.";
+      : "You can continue without the optional Article 9 consent. Your birthplace and the written explanations are then not saved.";
   } else {
     footNote = "Deny-by-default — nothing runs until you confirm both required points.";
   }

@@ -390,7 +390,7 @@ export function ConnectScreen({
               <Icon name="lock" size={15} /> Encrypted at rest
             </span>
             <span className="trust-item">
-              <Icon name="user" size={15} /> Your data only
+              <Icon name="user" size={15} /> Only posts you wrote
             </span>
             <span className="trust-item">
               <Icon name="trash-2" size={15} /> Erase anytime
@@ -467,8 +467,8 @@ export function ConnectScreen({
             Drop your Reddit export or X archive here, or click to browse
           </div>
           <div className="dropzone-d">
-            A multi-gigabyte archive never leaves your device whole — we extract only the few files
-            the audit needs, in your browser, then encrypt them on our side.
+            Your browser uploads only the files the audit needs, and we store them encrypted. When
+            you run an audit, Anthropic receives posts from them.
           </div>
         </div>
         <div className="upload-formats">

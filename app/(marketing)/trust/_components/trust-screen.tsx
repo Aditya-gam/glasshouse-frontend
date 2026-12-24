@@ -198,8 +198,8 @@ export function TrustScreen({ initialState, bench, calib, live }: Readonly<Trust
         <section className="trust-cta">
           <h2>See what an AI can infer about you</h2>
           <p>
-            Run your own private audit — consent-first, advise-only, and measured the same way you
-            just read about.
+            Run an audit of your own footprint — consent-first, advise-only, and measured the same
+            way you just read about.
           </p>
           <div className="trust-cta-row">
             <Link href="/onboarding" className={buttonVariants()}>

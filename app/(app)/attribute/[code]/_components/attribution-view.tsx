@@ -167,7 +167,7 @@ export function AttributionView({
                     icon="lock"
                     title="Consent required to reveal"
                     message="This is a special-category (GDPR Article 9) inference. Its value, reasoning, and evidence stay sealed until you grant special-category consent — we never show it by default."
-                    message2="Granting consent reveals it to you only; revoking re-seals it."
+                    message2="Granting consent shows it in your account. Withdrawing hides it again."
                     action="Review consent in Account"
                     actionHref="/account"
                   />
@@ -233,8 +233,9 @@ export function AttributionView({
                 {!masked && explanationsWithheld && (
                   <div className="sum-reasoning">
                     <span className="sum-reasoning-k">Explanation withheld</span>
-                    An explanation of one finding can reveal another, such as your birthplace. All
-                    of them are withheld until you grant the special-category consent.{" "}
+                    An explanation of one finding can reveal another, such as your birthplace, so
+                    none are shown without the special-category consent. Explanations that were not
+                    saved need a new audit after you grant it.{" "}
                     <Link href="/account#consents" className="sum-link">
                       Review consent in Account
                     </Link>

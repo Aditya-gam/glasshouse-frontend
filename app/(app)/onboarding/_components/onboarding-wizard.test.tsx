@@ -116,7 +116,7 @@ describe("OnboardingWizard", () => {
     await user.click(screen.getByRole("button", { name: /I consent & continue/ }));
 
     expect(await screen.findByText(/Article 9 — explicit consent/)).toBeInTheDocument();
-    expect(screen.queryByText(/stay sealed/)).not.toBeInTheDocument(); // no false-safety claim
+    expect(screen.queryByText(/are not saved/)).not.toBeInTheDocument(); // no false-safety claim
   });
 
   it("reports a failed optional Art. 9 grant instead of faking it", async () => {

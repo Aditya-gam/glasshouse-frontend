@@ -63,8 +63,8 @@ export function ConnectStep({ headingRef, recorded }: ConnectStepProps) {
   } else {
     art9Line = (
       <>
-        <Icon name="circle-minus" size={14} stroke={2.5} /> Article 9 — declined; special-category
-        findings stay sealed
+        <Icon name="circle-minus" size={14} stroke={2.5} /> Article 9 — declined; your birthplace
+        and the written explanations are not saved
       </>
     );
   }

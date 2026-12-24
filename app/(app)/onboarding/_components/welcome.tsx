@@ -11,7 +11,7 @@ export function Welcome({ headingRef }: WelcomeProps) {
     <div className="step-anim">
       <p className="eyebrow">Privacy self-audit</p>
       <h1 className="step-title" ref={headingRef} tabIndex={-1}>
-        A private audit of your own footprint
+        An audit of your own footprint
       </h1>
       <p className="lede">
         See what an AI can infer about you from data you already control — then reduce what&rsquo;s
@@ -31,7 +31,9 @@ export function Welcome({ headingRef }: WelcomeProps) {
           We help you break the strongest inferences, then prove the exposure actually dropped.
         </Pillar>
       </div>
-      <p className="reassure">Your data only · encrypted · advise-only · erase anytime</p>
+      <p className="reassure">
+        Only posts you wrote · analyzed by Anthropic&rsquo;s Claude · advise-only · delete anytime
+      </p>
     </div>
   );
 }
