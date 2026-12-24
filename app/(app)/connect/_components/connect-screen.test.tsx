@@ -24,6 +24,10 @@ const { router, startAuditAction } = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("../../dashboard/actions", () => ({ startAuditAction }));
 vi.mock("@/lib/extract/detect", () => ({ extractAnyExport }));
+const { zipMembers } = vi.hoisted(() => ({
+  zipMembers: vi.fn<(files: unknown) => Promise<Blob>>(async () => new Blob(["zip"])),
+}));
+vi.mock("@/lib/extract/zip", () => ({ zipMembers }));
 vi.mock("../actions", () => ({ ingestionStatusAction, importSummaryAction }));
 
 import { ConnectScreen } from "./connect-screen";
@@ -73,6 +77,7 @@ describe("ConnectScreen — live upload path", () => {
     const body = init?.body as FormData;
     expect(body.get("platform")).toBe("reddit");
     expect(body.getAll("files")).toHaveLength(1);
+    expect(zipMembers).toHaveBeenCalledWith((EXTRACT_OK as { files: unknown }).files);
     expect((init?.headers as Record<string, string>)["Idempotency-Key"]).toBeTruthy();
 
     expect(await screen.findByText("What we imported")).toBeInTheDocument();

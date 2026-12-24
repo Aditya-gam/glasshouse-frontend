@@ -146,9 +146,10 @@ all of these hold. Until then, deploy with `DEMO_MODE=1`.
 - `GEONAMES_USERNAME` is unset: GeoNames would be a recipient the text does not name.
 
 **Upload size:** uploads pass through this app, and Vercel refuses request bodies over
-[4.5 MB](https://vercel.com/docs/functions/limitations#request-body-size) by default. The backend
-accepts 50 MB. Until uploads take another route, an export whose extracted files are larger than
-Vercel's limit is refused as too large.
+[4.5 MB](https://vercel.com/docs/functions/limitations#request-body-size) by default. So the browser
+sends one compressed zip of the files the audit needs. In one test with made-up
+comments, 12.4 MB of text went out as 4.3 MB. An export that is over the limit even then is refused
+as too large. The backend's own limits are 50 MB as sent and 100 MB unpacked.
 
 **Environment variables** (contract in [`.env.example`](.env.example)):
 

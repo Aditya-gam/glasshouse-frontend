@@ -13,7 +13,8 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import type { ImportHistoryPage } from "@/lib/dal/imports";
 import { extractAnyExport } from "@/lib/extract/detect";
-import type { ExportPlatform, ExtractedMember } from "@/lib/extract/extract";
+import type { ExportPlatform } from "@/lib/extract/extract";
+import { zipMembers } from "@/lib/extract/zip";
 import { ALL_SOURCES, OAUTH_SOURCES, UPLOAD_SOURCES, type Source } from "@/lib/fixtures/sources";
 
 import { startAuditAction } from "../../dashboard/actions";
@@ -63,7 +64,8 @@ const PLATFORM_NAMES: Record<ExportPlatform, string> = {
 /** An extracted export, kept so that "Try again" can send it without choosing the file again. */
 interface PreparedUpload {
   platform: ExportPlatform;
-  files: ExtractedMember[];
+  /** One zip of the extracted members. */
+  archive: Blob;
   /** Idempotency-Key: one per chosen file, so a repeated send is never a second import. */
   key: string;
 }
@@ -271,9 +273,19 @@ export function ConnectScreen({
       startSim({ ...demoSourceFor(outcome.platform), id: `demo-${crypto.randomUUID()}` });
       return;
     }
+    const archive = await zipMembers(outcome.files).catch(() => null);
+    if (seq !== uploadSeq.current) return; // cancelled while packing
+    if (!archive) {
+      setUpload({
+        kind: "error",
+        title: "We could not prepare that export",
+        message: "Your browser could not compress the files. Nothing was uploaded. Try again.",
+      });
+      return;
+    }
     const next: PreparedUpload = {
       platform: outcome.platform,
-      files: outcome.files,
+      archive,
       key: crypto.randomUUID(),
     };
     setPrepared(next);
@@ -281,12 +293,12 @@ export function ConnectScreen({
   }
 
   /** Send a prepared export. `seq` ends this call when the user cancels or starts another. */
-  async function send({ platform, files, key }: PreparedUpload, seq: number) {
+  async function send({ platform, archive, key }: PreparedUpload, seq: number) {
     setUpload({ kind: "uploading", platform });
 
     const form = new FormData();
     form.append("platform", platform);
-    for (const member of files) form.append("files", member.data, member.name);
+    form.append("files", archive, "export.zip");
 
     const controller = new AbortController();
     abortRef.current = controller;
