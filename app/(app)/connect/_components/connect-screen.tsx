@@ -147,7 +147,11 @@ export function ConnectScreen({
         });
         return;
       }
-      const result = await ingestionStatusAction({ runId });
+      // A dropped request is transient: without this, no next poll would ever be scheduled.
+      const result = await ingestionStatusAction({ runId }).catch(() => ({
+        ok: false as const,
+        terminal: false,
+      }));
       if (seq !== uploadSeq.current) return; // cancelled while the poll was in flight
       if (!result.ok) {
         if (result.terminal) {
@@ -163,7 +167,7 @@ export function ConnectScreen({
         return;
       }
       if (result.status === "succeeded") {
-        const summary = await importSummaryAction({ runId });
+        const summary = await importSummaryAction({ runId }).catch(() => ({ ok: false as const }));
         if (seq !== uploadSeq.current) return;
         if (!summary.ok) {
           // The counts may lag the run row by a beat — keep polling to the cap.
@@ -245,6 +249,7 @@ export function ConnectScreen({
     if (intervalRef.current) clearInterval(intervalRef.current);
     setJob(null);
     setUpload(null);
+    if (live) router.refresh(); // it may have arrived already: then the history shows it
   }
 
   /** The real path (D3): extract the allow-listed members in-browser, upload only those. */
@@ -356,8 +361,11 @@ export function ConnectScreen({
   const keptPct = total ? (keptTotal / total) * 100 : 0;
   const hasDemoSources = sources.some((s) => s.demo);
 
+  // An older page may hold a successful import, so only a complete history can say "nothing yet".
   const hasImported =
-    sources.length > 0 || (history?.items.some((item) => (item.keptCount ?? 0) > 0) ?? false);
+    sources.length > 0 ||
+    history?.nextCursor !== undefined ||
+    (history?.items.some((item) => (item.keptCount ?? 0) > 0) ?? false);
   const showImported = hasImported && !job && upload === null;
   const showEmpty = !hasImported && !job && upload === null;
 

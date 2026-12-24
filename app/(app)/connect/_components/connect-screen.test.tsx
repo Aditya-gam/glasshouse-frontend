@@ -102,6 +102,7 @@ describe("ConnectScreen — live upload path", () => {
     [403, null, "Consent is needed first", null],
     [413, null, "That export is too large", "Choose another file"],
     [422, null, "We could not read that export", "Choose another file"],
+    [500, null, "We could not confirm the upload", "Try again"],
     [501, null, "Uploading is not available yet", "Choose another file"],
     [502, null, "We could not confirm the upload", "Try again"],
     [503, "10", "Another upload is still running", "Try again"],

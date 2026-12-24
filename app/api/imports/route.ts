@@ -36,6 +36,7 @@ export async function POST(request: Request): Promise<Response> {
       // @ts-expect-error -- duplex is missing from the lib.dom RequestInit type
       duplex: "half",
       cache: "no-store",
+      signal: request.signal, // a cancelled upload stops here too
     });
   } catch {
     // Backend unreachable — a gateway error, no internals leaked.

@@ -12,8 +12,7 @@ export interface UploadProblem {
 /** The connection dropped, or nothing behind our proxy answered: it may have arrived. */
 export const UPLOAD_UNCONFIRMED: UploadProblem = {
   title: "We could not confirm the upload",
-  message:
-    "The connection failed before we got an answer. Try again: the same upload is not imported twice.",
+  message: "We did not get a clear answer. Try again: the same upload is not imported twice.",
   remedy: "resend",
 };
 
@@ -75,6 +74,8 @@ export function uploadProblem(status: number, retryAfter: string | null): Upload
           };
     }
     default:
+      // A crash or a gateway timeout can follow an upload that was already accepted.
+      if (status >= 500) return UPLOAD_UNCONFIRMED;
       return {
         title: "The upload was not accepted",
         message: "Nothing was imported. Try again, or download a new copy of the export.",
