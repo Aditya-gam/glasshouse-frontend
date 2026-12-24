@@ -60,7 +60,8 @@ export async function getAttribution(code: string): Promise<Attribution> {
   return {
     finding: detail.finding,
     why: code === "location" ? LOCATION_WHY : GENERIC_WHY,
-    evidence: detail.evidence,
+    // Quotes point at the sealed value, and a client component's props are readable in the page.
+    evidence: detail.masked ? [] : detail.evidence,
     masked: detail.masked,
     contentDiscarded: detail.contentDiscarded,
     live: true,

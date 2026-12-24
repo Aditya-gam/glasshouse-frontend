@@ -136,12 +136,12 @@ describe("getAttribution (live)", () => {
       value: null,
       reasoning: "",
       candidates: [],
-      evidence_items: [],
     });
 
     const a = await getAttribution("birthplace");
 
     expect(a.masked).toBe(true);
+    expect(a.evidence).toEqual([]); // the backend still sends the quotes; the page must not
     expect(a.state).toBeUndefined(); // a real state, never a broken/empty detail
     expect(a.finding.value).toBeNull();
   });
