@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { findActiveAudit } from "@/lib/dal/runs";
 import { getAttributes } from "@/lib/data/attributes";
 import { requireSelfAuditConsent } from "@/lib/data/consent";
 import type { AttrItem } from "@/lib/schemas/attribute";
@@ -26,8 +27,11 @@ export default async function DashboardPage({
   await requireSelfAuditConsent();
   const { state, run } = await searchParams;
   const { attrs, live } = await getAttributes();
-  // The audit that was just started. The backend answers only for the caller's own runs.
-  const runId = live ? z.uuid().safeParse(run).data : undefined;
+  // The audit that was just started, or a first one still running when the user comes back: with no
+  // findings yet, the page would otherwise say that nothing was analyzed. The backend answers only
+  // for the caller's own runs.
+  let runId = live ? z.uuid().safeParse(run).data : undefined;
+  if (live && !runId && attrs.length === 0) runId = await findActiveAudit();
   // ?state= is the demo/E2E harness; live data decides its own state.
   return (
     <Dashboard

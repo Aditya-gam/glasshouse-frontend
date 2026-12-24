@@ -2,8 +2,8 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
-import { createRunV1RunsPost, readRunV1RunsRunIdGet } from "@/lib/api";
-import { zRunAccepted, zRunStatus } from "@/lib/api/zod.gen";
+import { createRunV1RunsPost, listRunsV1RunsGet, readRunV1RunsRunIdGet } from "@/lib/api";
+import { zRunAccepted, zRunPage, zRunStatus } from "@/lib/api/zod.gen";
 
 import { backendAuth, toBackendError } from "./backend";
 
@@ -48,4 +48,18 @@ export async function readRun(runId: string): Promise<ReturnType<typeof zRunStat
   });
   if (error || !data) throw toBackendError(error, response);
   return zRunStatus.parse(data);
+}
+
+/** The caller's audit that is still waiting or running, if one is among their newest runs. */
+export async function findActiveAudit(): Promise<string | undefined> {
+  const { token, devUserId } = await backendAuth();
+  const { data, error, response } = await listRunsV1RunsGet({
+    auth: token,
+    headers: devUserId ? { "x-dev-user-id": devUserId } : undefined,
+  });
+  if (error || !data) throw toBackendError(error, response);
+  return zRunPage
+    .parse(data)
+    .items.find(({ type, status }) => type === "attack" && ["queued", "running"].includes(status))
+    ?.id;
 }

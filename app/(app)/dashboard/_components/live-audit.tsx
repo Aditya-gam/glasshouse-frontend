@@ -34,6 +34,7 @@ export function LiveAudit({ runId, pollMs = POLL_MS }: { runId: string; pollMs?:
       // A run that can no longer be read: show whatever findings there are.
       if (result?.ok ? result.status === "succeeded" : result?.terminal) {
         router.replace("/dashboard");
+        router.refresh(); // the address may already be /dashboard
       }
       setPolls((count) => count + 1);
     }, pollMs);
