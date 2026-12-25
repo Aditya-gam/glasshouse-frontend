@@ -2,6 +2,7 @@
 import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { checkConsent } from "@/lib/consent/standing";
 import { server } from "@/lib/mocks/node";
 
 const { getToken, redirect, redirectToSignIn } = vi.hoisted(() => ({
@@ -64,6 +65,20 @@ describe("requireSelfAuditConsent (the F1 route gate)", () => {
       selfAudit: { granted: true },
     });
     expect(redirect).not.toHaveBeenCalled();
+  });
+});
+
+describe("a signed-in user who agreed to an earlier text", () => {
+  it("is not locked out: the gate lets them read, and says the consent is outdated", async () => {
+    const outdated = { ...account(true), current_policy_version: "2026-12-22" };
+    server.use(http.get(`${BASE}/v1/account`, () => HttpResponse.json(outdated)));
+    const passed = await requireSelfAuditConsent();
+    expect(redirect).not.toHaveBeenCalled();
+    expect(passed && checkConsent(passed)).toEqual({
+      selfAudit: "outdated",
+      art9: "none",
+      policyVersion: "2026-12-22",
+    });
   });
 });
 

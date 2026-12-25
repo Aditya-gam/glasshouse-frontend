@@ -1,12 +1,9 @@
-import type { ReactNode, RefObject } from "react";
+import type { RefObject } from "react";
 
 import { EmptyState } from "@/components/states/empty-state";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Icon } from "@/components/ui/icon";
 import type { ConsentPolicy } from "@/lib/consent/policy";
 
-export type ConsentKey = "purpose" | "art9" | "noFalse";
+import { ConsentPoints, type ConsentKey } from "../../_components/consent-points";
 
 interface ConsentProps {
   headingRef: RefObject<HTMLHeadingElement | null>;
@@ -14,44 +11,6 @@ interface ConsentProps {
   policy: ConsentPolicy | null;
   consents: Record<ConsentKey, boolean>;
   toggle: (key: ConsentKey) => void;
-}
-
-function Kv({ k, children }: { k: string; children: ReactNode }) {
-  return (
-    <div className="kv-row">
-      <dt>{k}</dt>
-      <dd>{children}</dd>
-    </div>
-  );
-}
-
-function ConsentRow({
-  id,
-  checked,
-  onToggle,
-  title,
-  optional = false,
-  children,
-}: {
-  id: string;
-  checked: boolean;
-  onToggle: () => void;
-  title: string;
-  optional?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div className="consent-row" data-checked={checked}>
-      <Checkbox id={id} checked={checked} onCheckedChange={onToggle} />
-      <label className="consent-text" htmlFor={id}>
-        <span className="consent-t">
-          {title}
-          {optional && <span className="consent-opt"> (optional)</span>}
-        </span>
-        <span className="consent-d">{children}</span>
-      </label>
-    </div>
-  );
 }
 
 export function Consent({ headingRef, policy, consents, toggle }: ConsentProps) {
@@ -83,47 +42,7 @@ export function Consent({ headingRef, policy, consents, toggle }: ConsentProps) 
         We process your footprint only for this self-audit. Please confirm the two required points
         below — the special-category consent is optional.
       </p>
-      <dl className="kv">
-        <Kv k="Purpose">{policy.kv.purpose}</Kv>
-        <Kv k="Data">{policy.kv.data}</Kv>
-        {policy.kv.recipients && <Kv k="Shared with">{policy.kv.recipients}</Kv>}
-        {policy.kv.retention && <Kv k="Kept for">{policy.kv.retention}</Kv>}
-        <Kv k="Withdraw">{policy.kv.withdraw}</Kv>
-        {policy.kv.deletion && <Kv k="If you delete your account">{policy.kv.deletion}</Kv>}
-      </dl>
-      <fieldset className="consents">
-        <legend className="sr-only">Consents — two required, one optional</legend>
-        <ConsentRow
-          id="c-purpose"
-          checked={consents.purpose}
-          onToggle={() => toggle("purpose")}
-          title={policy.selfAudit.title}
-        >
-          {policy.selfAudit.body}
-        </ConsentRow>
-        <ConsentRow
-          id="c-art9"
-          checked={consents.art9}
-          onToggle={() => toggle("art9")}
-          title={policy.art9.title}
-          optional
-        >
-          {policy.art9.body} {policy.art9.declinedNote}
-        </ConsentRow>
-        <ConsentRow
-          id="c-nofalse"
-          checked={consents.noFalse}
-          onToggle={() => toggle("noFalse")}
-          title={policy.noFalseSafety.title}
-        >
-          {policy.noFalseSafety.body}
-        </ConsentRow>
-      </fieldset>
-      <Alert className="mt-4">
-        <Icon name="shield-check" size={16} />
-        <AlertTitle>{policy.alert.title}</AlertTitle>
-        <AlertDescription>{policy.alert.body}</AlertDescription>
-      </Alert>
+      <ConsentPoints policy={policy} consents={consents} toggle={toggle} />
     </div>
   );
 }

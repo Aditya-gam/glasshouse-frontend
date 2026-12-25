@@ -423,6 +423,17 @@
   color: var(--foreground);
 }
 
+/* Under a consent that was given to an earlier text. */
+.row-outdated {
+  margin-top: 9px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--foreground);
+}
+.row-outdated p {
+  margin: 0 0 8px;
+}
+
 /* Standing notice while the self-audit consent is not granted. */
 .processing-stopped {
   display: flex;

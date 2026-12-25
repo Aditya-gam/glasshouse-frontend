@@ -11,7 +11,9 @@ import { createAttackRun, readRun } from "@/lib/dal/runs";
  */
 
 export type StartAuditResult =
-  { ok: true; runId: string } | { ok: false; code: "consent" | "error" };
+  | { ok: true; runId: string }
+  /** `consent`: never given, or withdrawn. `consent-outdated`: given to an earlier text. */
+  | { ok: false; code: "consent" | "consent-outdated" | "error" };
 
 export async function startAuditAction(input: unknown): Promise<StartAuditResult> {
   const parsed = z.object({ key: z.uuid() }).safeParse(input);
@@ -20,8 +22,11 @@ export async function startAuditAction(input: unknown): Promise<StartAuditResult
     const { runId } = await createAttackRun(parsed.data.key);
     return { ok: true, runId };
   } catch (error) {
-    const consent = error instanceof BackendError && error.status === 403;
-    return { ok: false, code: consent ? "consent" : "error" };
+    if (!(error instanceof BackendError) || error.status !== 403) {
+      return { ok: false, code: "error" };
+    }
+    const outdated = error.problem?.type?.endsWith("/consent-outdated");
+    return { ok: false, code: outdated ? "consent-outdated" : "consent" };
   }
 }
 

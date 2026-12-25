@@ -7,6 +7,7 @@ import { ATTRIBUTES } from "@/lib/fixtures/attributes";
 // dashboard itself renders (the audit results + honest states).
 vi.mock("@/components/app-shell/topbar", () => ({ Topbar: () => null }));
 vi.mock("../actions", () => ({ auditStatusAction: vi.fn(), startAuditAction: vi.fn() }));
+vi.mock("../../onboarding/actions", () => ({ grantConsents: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
 
 import { Dashboard } from "./dashboard";

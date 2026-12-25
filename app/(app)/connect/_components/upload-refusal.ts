@@ -1,7 +1,12 @@
 /** What to offer after an upload was not accepted. */
 export type UploadRemedy =
   /** Send the same file again. Safe: it carries the same key, so it is never imported twice. */
-  "resend" | "choose" | "consent";
+  | "resend"
+  | "choose"
+  /** Never agreed, or withdrawn: the consent step. */
+  | "consent"
+  /** Agreed to an earlier text: the new text, on this screen, so the chosen file is kept. */
+  | "renew-consent";
 
 export interface UploadProblem {
   title: string;
@@ -16,8 +21,15 @@ export const UPLOAD_UNCONFIRMED: UploadProblem = {
   remedy: "resend",
 };
 
-/** Every refusal of `POST /v1/imports`, each with its own cause and way on. */
-export function uploadProblem(status: number, retryAfter: string | null): UploadProblem {
+/**
+ * Every refusal of `POST /v1/imports`, each with its own cause and way on. `type` is the RFC 9457
+ * problem type: the two consent refusals share a status.
+ */
+export function uploadProblem(
+  status: number,
+  retryAfter: string | null,
+  type?: string,
+): UploadProblem {
   switch (status) {
     case 400:
       return {
@@ -32,6 +44,13 @@ export function uploadProblem(status: number, retryAfter: string | null): Upload
         remedy: "choose",
       };
     case 403:
+      if (type?.endsWith("/consent-outdated")) {
+        return {
+          title: "The consent text has changed",
+          message: "Nothing was imported.",
+          remedy: "renew-consent",
+        };
+      }
       return {
         title: "Consent is needed first",
         message: "Uploading needs the self-audit consent. Nothing was imported.",

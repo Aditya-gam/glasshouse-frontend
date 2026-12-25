@@ -2,10 +2,12 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { LATEST_POLICY_VERSION } from "@/lib/consent/policy";
 import type { DetectOutcome } from "@/lib/extract/detect";
 import { axe } from "@/test/axe";
 
 import type { StartAuditResult } from "../../dashboard/actions";
+import type { GrantConsentsResult } from "../../onboarding/actions";
 import type { ImportSummaryResult, RunStatusResult } from "../actions";
 
 const { extractAnyExport, ingestionStatusAction, importSummaryAction } = vi.hoisted(() => ({
@@ -23,6 +25,10 @@ const { router, startAuditAction } = vi.hoisted(() => ({
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("../../dashboard/actions", () => ({ startAuditAction }));
+const { grantConsents } = vi.hoisted(() => ({
+  grantConsents: vi.fn<(input: unknown) => Promise<GrantConsentsResult>>(),
+}));
+vi.mock("../../onboarding/actions", () => ({ grantConsents }));
 vi.mock("@/lib/extract/detect", () => ({ extractAnyExport }));
 const { zipMembers } = vi.hoisted(() => ({
   zipMembers: vi.fn<(files: unknown) => Promise<Blob>>(async () => new Blob(["zip"])),
@@ -138,6 +144,73 @@ describe("ConnectScreen — live upload path", () => {
     expect(keys).toHaveLength(2);
     expect(keys[0]).toBe(keys[1]);
     expect(extractAnyExport).toHaveBeenCalledOnce();
+  });
+
+  describe("a consent to an earlier text", () => {
+    const OUTDATED = {
+      selfAudit: "outdated",
+      art9: "outdated",
+      policyVersion: LATEST_POLICY_VERSION,
+    } as const;
+    const agree = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click(screen.getByRole("button", { name: "Read the new text" }));
+      await user.click(screen.getByRole("checkbox", { name: /auditing my own footprint/i }));
+      await user.click(screen.getByRole("checkbox", { name: /can't recall existing copies/i }));
+      await user.click(screen.getByRole("button", { name: "I consent" }));
+    };
+    beforeEach(() => grantConsents.mockResolvedValue({ ok: true, art9Granted: false }));
+
+    it("nothing can be uploaded until the new text is agreed to, on this screen", async () => {
+      const user = userEvent.setup();
+      render(<ConnectScreen live ingestPollMs={20} consent={OUTDATED} />);
+      await uploadFile(user);
+      expect(extractAnyExport).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole("button", { name: "Read the new text" }));
+      // The earlier special-category consent is not carried over.
+      const art9 = screen.getByRole("checkbox", { name: /special-category data/i });
+      expect(art9).not.toBeChecked();
+      expect(screen.getByText(/That does not cover new audits/)).toBeInTheDocument();
+      expect(screen.getByText(/We do not save that, or any written explanation/)).toBeVisible();
+      expect(screen.getByRole("button", { name: "I consent" })).toBeDisabled();
+      await user.click(screen.getByRole("button", { name: "Not now" }));
+
+      await agree(user);
+      expect(grantConsents).toHaveBeenCalledWith({
+        policyVersion: LATEST_POLICY_VERSION,
+        art9: false,
+      });
+      await waitFor(() => expect(screen.queryByText(/consent text has changed/)).toBeNull());
+      await uploadFile(user);
+      expect(await screen.findByText("What we imported")).toBeInTheDocument();
+    });
+
+    it("an upload refused for it keeps the file, and sends it once the text is agreed to", async () => {
+      const user = userEvent.setup();
+      const type = "https://glasshouse.app/problems/consent-outdated";
+      fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ type }), { status: 403 }));
+      render(
+        <ConnectScreen live ingestPollMs={20} consent={{ ...OUTDATED, selfAudit: "current" }} />,
+      );
+      await uploadFile(user);
+      expect(await screen.findByText(/Nothing was imported/)).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "Review consent" })).toBeNull();
+
+      await agree(user);
+      await user.click(await screen.findByRole("button", { name: "Upload the export" }));
+      expect(await screen.findByText("What we imported")).toBeInTheDocument();
+      const keys = fetchMock.mock.calls.map(
+        ([, init]) => (init?.headers as Record<string, string>)["Idempotency-Key"],
+      );
+      expect(keys).toEqual([keys[0], keys[0]]);
+      expect(extractAnyExport).toHaveBeenCalledOnce();
+    });
+
+    it("offers no consent to a text this build does not have", () => {
+      render(<ConnectScreen live consent={{ ...OUTDATED, policyVersion: "2099-01-01" }} />);
+      expect(screen.getByText(/does not include the new text/)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Read the new text" })).toBeNull();
+    });
   });
 
   it("live, before the routes exist: nothing can be connected or uploaded", async () => {

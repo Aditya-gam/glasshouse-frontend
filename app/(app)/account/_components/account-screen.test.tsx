@@ -163,6 +163,29 @@ describe("AccountScreen (live)", () => {
     );
   });
 
+  it("an earlier consent is shown as outdated, and agreeing records the current version", async () => {
+    const user = userEvent.setup();
+    renderScreen({ overrides: { currentPolicyVersion: "2026-12-22" } });
+    expect(screen.getByText(/new audits do not save your birthplace/)).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: /Special-category data/ })).toBeChecked(); // can still revoke
+
+    await user.click(screen.getAllByRole("button", { name: "Read the new text" })[1]);
+    await user.click(screen.getByRole("button", { name: "I consent" }));
+    await waitFor(() =>
+      expect(updateConsentAction).toHaveBeenCalledWith({
+        purpose: "art9_inference",
+        grant: true,
+        policyVersion: "2026-12-22",
+      }),
+    );
+  });
+
+  it("offers no renewal to a text this build does not have", () => {
+    renderScreen({ overrides: { currentPolicyVersion: "2099-01-01" } });
+    expect(screen.getAllByText(/new text is not in this version of the app/)).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Read the new text" })).toBeNull();
+  });
+
   it("offers no grant for a policy version this build has no text for", async () => {
     const user = userEvent.setup();
     renderScreen({ overrides: { art9: { granted: false }, currentPolicyVersion: "2099-01-01" } });

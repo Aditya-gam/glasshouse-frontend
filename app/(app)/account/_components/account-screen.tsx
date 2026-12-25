@@ -24,6 +24,7 @@ import { Icon } from "@/components/ui/icon";
 import { Switch } from "@/components/ui/switch";
 import type { Capabilities } from "@/lib/capabilities";
 import { CONSENT_POLICIES } from "@/lib/consent/policy";
+import { consentStanding } from "@/lib/consent/standing";
 import type { ConnectedAccount } from "@/lib/fixtures/account";
 import type { AccountInfo, ConsentPurpose, Retention } from "@/lib/schemas/account";
 
@@ -119,6 +120,32 @@ function grantedMeta(state: AccountInfo["selfAudit"]): string | null {
   }
 }
 
+/** The text changed since this was agreed to: what that stops, and the way to agree again. */
+function OutdatedConsent({
+  children,
+  action,
+  onRenew,
+}: {
+  children: string;
+  action: string;
+  /** Absent when this build does not have the new text: then nothing is offered (WC.1). */
+  onRenew?: () => void;
+}) {
+  return (
+    <div className="row-outdated">
+      <p>
+        {children}
+        {!onRenew && " The new text is not in this version of the app. Update the app to read it."}
+      </p>
+      {onRenew && (
+        <Button size="sm" variant="secondary" onClick={onRenew}>
+          {action}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 type ExportState =
   | { phase: "idle" }
   | { phase: "preparing"; runId: string }
@@ -181,7 +208,12 @@ export function AccountScreen({
   }, [exportState, exportPollMs]);
 
   const localConsentMerge = (purpose: ConsentPurpose, grant: boolean) =>
-    setAccount((a) => ({ ...a, [PURPOSE_KEYS[purpose]]: { granted: grant } }));
+    setAccount((a) => ({
+      ...a,
+      [PURPOSE_KEYS[purpose]]: grant
+        ? { granted: true, policyVersion: a.currentPolicyVersion }
+        : { granted: false },
+    }));
 
   const applyConsent = (purpose: ConsentPurpose, grant: boolean, label: string) => {
     // Demo mode never touches the network: acknowledge locally and say so.
@@ -327,6 +359,10 @@ export function AccountScreen({
     setDialog(state.granted ? `revoke-${purpose}` : `grant-${purpose}`);
   };
 
+  const outdated = (purpose: ConsentPurpose) =>
+    consentStanding(account[PURPOSE_KEYS[purpose]], account.currentPolicyVersion) === "outdated";
+  const renew = (next: AccountDialog) => (policy ? () => setDialog(next) : undefined);
+
   const toggleDecoy = () => {
     if (!account.decoy.granted) setDialog("decoy");
     else applyConsent("decoy", false, "Decoy-mode");
@@ -396,6 +432,12 @@ export function AccountScreen({
                 {grantedMeta(account.selfAudit) && (
                   <div className="row-meta">{grantedMeta(account.selfAudit)}</div>
                 )}
+                {outdated("self_audit") && (
+                  <OutdatedConsent action="Read the new text" onRenew={renew("grant-self_audit")}>
+                    The consent text has changed since you agreed. New audits and uploads need your
+                    agreement to the new text.
+                  </OutdatedConsent>
+                )}
               </div>
               <div className="row-action">
                 <Switch
@@ -420,6 +462,15 @@ export function AccountScreen({
                 </div>
                 {grantedMeta(account.art9) && (
                   <div className="row-meta">{grantedMeta(account.art9)}</div>
+                )}
+                {outdated("art9_inference") && (
+                  <OutdatedConsent
+                    action="Read the new text"
+                    onRenew={renew("grant-art9_inference")}
+                  >
+                    The consent text has changed since you agreed. Until you agree to the new text,
+                    new audits do not save your birthplace or any written explanation.
+                  </OutdatedConsent>
                 )}
               </div>
               <div className="row-action">
@@ -448,6 +499,12 @@ export function AccountScreen({
                   Allow suggestions that publish a falsehood to mislead an adversary. Off by
                   default; you confirm again each use.
                 </div>
+                {outdated("decoy") && (
+                  <OutdatedConsent action="Turn it on again" onRenew={renew("decoy")}>
+                    The consent text has changed since you turned this on. New decoy suggestions
+                    need you to turn it on again.
+                  </OutdatedConsent>
+                )}
               </div>
               <div className="row-action">
                 <Switch
@@ -851,7 +908,7 @@ export function AccountScreen({
             </Button>
             <Button
               className="btn-warn"
-              disabled={pending}
+              disabled={pending || !policy}
               onClick={() => applyConsent("decoy", true, "Decoy-mode")}
             >
               {pending ? "Turning on…" : "Turn on decoy mode"}

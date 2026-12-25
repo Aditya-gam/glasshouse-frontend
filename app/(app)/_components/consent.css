@@ -1,0 +1,143 @@
+/* The consent text and its points: shared by onboarding and by the notice that the text changed. */
+
+/* ---- Consent: key/value summary ---- */
+.kv {
+  margin: 20px 0 0;
+  padding: 14px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+.kv-row {
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+}
+.kv-row dt {
+  flex: none;
+  width: 76px;
+  font: 500 11px var(--font-mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.kv-row dd {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--foreground);
+}
+
+/* ---- Consent checkboxes (deny-by-default) ---- */
+.consents {
+  border: none;
+  margin: 18px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.consent-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 13px 15px;
+  background: var(--surface);
+  transition:
+    border-color var(--duration-fast) var(--ease-standard),
+    background var(--duration-fast) var(--ease-standard);
+}
+.consent-row:hover {
+  border-color: var(--border-strong);
+}
+.consent-row[data-checked="true"] {
+  border-color: var(--accent-border);
+  background: color-mix(in srgb, var(--accent) 55%, var(--surface));
+}
+.consent-row [data-slot="checkbox"] {
+  margin-top: 2px;
+}
+.consent-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  cursor: pointer;
+}
+.consent-t {
+  font-weight: 500;
+  font-size: 14px;
+  color: var(--foreground);
+}
+.consent-d {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+
+/* The "(optional)" marker on the Art. 9 consent row. */
+.consent-opt {
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+
+.consent-renew {
+  font-weight: 500;
+  color: var(--foreground);
+}
+.consent-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+
+/* ---- The text changed since the user agreed: notice + dialog ---- */
+.consent-changed {
+  display: flex;
+  gap: 11px;
+  margin: 18px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--secondary);
+  color: var(--foreground);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.consent-changed > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--muted-foreground);
+}
+.consent-changed p {
+  margin: 0;
+}
+.consent-changed b {
+  font-weight: 500;
+}
+.consent-changed button {
+  margin-top: 10px;
+}
+.consent-scroll {
+  max-height: 52vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.consent-scroll:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+  border-radius: var(--radius-sm);
+}
+.consent-scroll .kv {
+  margin-top: 0;
+}
+.consent-help {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+}

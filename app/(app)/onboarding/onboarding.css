@@ -249,85 +249,6 @@
   color: var(--subtle-foreground);
 }
 
-/* ---- Consent: key/value summary ---- */
-.kv {
-  margin: 20px 0 0;
-  padding: 14px 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-}
-.kv-row {
-  display: flex;
-  gap: 14px;
-  align-items: baseline;
-}
-.kv-row dt {
-  flex: none;
-  width: 76px;
-  font: 500 11px var(--font-mono);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--muted-foreground);
-}
-.kv-row dd {
-  margin: 0;
-  font-size: 13.5px;
-  line-height: 1.5;
-  color: var(--foreground);
-}
-
-/* ---- Consent checkboxes (deny-by-default) ---- */
-.consents {
-  border: none;
-  margin: 18px 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-}
-.consent-row {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: 13px 15px;
-  background: var(--surface);
-  transition:
-    border-color var(--duration-fast) var(--ease-standard),
-    background var(--duration-fast) var(--ease-standard);
-}
-.consent-row:hover {
-  border-color: var(--border-strong);
-}
-.consent-row[data-checked="true"] {
-  border-color: var(--accent-border);
-  background: color-mix(in srgb, var(--accent) 55%, var(--surface));
-}
-.consent-row [data-slot="checkbox"] {
-  margin-top: 2px;
-}
-.consent-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  cursor: pointer;
-}
-.consent-t {
-  font-weight: 500;
-  font-size: 14px;
-  color: var(--foreground);
-}
-.consent-d {
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: var(--muted-foreground);
-}
-
 /* ---- Handoff: recorded receipt + paths ---- */
 .recorded {
   margin: 20px 0 0;
@@ -488,12 +409,6 @@
   .actions {
     flex-wrap: wrap;
   }
-}
-
-/* The "(optional)" marker on the Art. 9 consent row. */
-.consent-opt {
-  color: var(--muted-foreground);
-  font-weight: 400;
 }
 
 /* Demo-mode note inside the recorded-consent box. */

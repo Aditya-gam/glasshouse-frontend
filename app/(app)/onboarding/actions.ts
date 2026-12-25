@@ -3,7 +3,9 @@
 import { z } from "zod";
 
 import { CONSENT_POLICIES } from "@/lib/consent/policy";
+import { consentStanding } from "@/lib/consent/standing";
 import { grantConsent } from "@/lib/dal/account";
+import type { AccountInfo } from "@/lib/schemas/account";
 
 /**
  * Server Action for the consent step (F1). Client input is untrusted and validated
@@ -23,7 +25,8 @@ export type GrantConsentsResult =
       ok: true;
       /** The backend-recorded grant time. */
       grantedAt?: string;
-      /** Whether Art. 9 consent is RECORDED (from the returned account, not the request). */
+      /** Whether Art. 9 consent is RECORDED for this text (from the returned account, not the
+       *  request). An earlier consent to an older text does not count. */
       art9Granted: boolean;
       /** Set when the required grant succeeded but the optional Art. 9 grant failed. */
       art9Error?: boolean;
@@ -31,6 +34,10 @@ export type GrantConsentsResult =
   /** The shown policy text is no longer current — re-read and re-ask (WC.1 409). */
   | { ok: false; code: "stale_policy" }
   | { ok: false; code: "error" };
+
+function art9Recorded(account: AccountInfo): boolean {
+  return consentStanding(account.art9, account.currentPolicyVersion) === "current";
+}
 
 export async function grantConsents(input: unknown): Promise<GrantConsentsResult> {
   const parsed = grantInputSchema.safeParse(input);
@@ -60,7 +67,7 @@ export async function grantConsents(input: unknown): Promise<GrantConsentsResult
       return {
         ok: true,
         grantedAt: account.selfAudit.grantedAt,
-        art9Granted: account.art9.granted,
+        art9Granted: art9Recorded(account),
         art9Error: true,
       };
     }
@@ -69,6 +76,6 @@ export async function grantConsents(input: unknown): Promise<GrantConsentsResult
   return {
     ok: true,
     grantedAt: account.selfAudit.grantedAt,
-    art9Granted: account.art9.granted,
+    art9Granted: art9Recorded(account),
   };
 }

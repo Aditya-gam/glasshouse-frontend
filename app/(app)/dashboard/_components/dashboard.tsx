@@ -12,6 +12,7 @@ import { ErrorState } from "@/components/states/error-state";
 import { RunProgress } from "@/components/states/run-progress";
 import { SkelCard } from "@/components/states/skeletons";
 import { Icon } from "@/components/ui/icon";
+import type { ConsentCheck } from "@/lib/consent/standing";
 import { LENSES, LENS_COPY } from "@/lib/persona";
 import type { AttrItem } from "@/lib/schemas/attribute";
 import { inferredCount, orderFor, severityFor } from "@/lib/severity";
@@ -30,6 +31,7 @@ export function Dashboard({
   initialState,
   live,
   runId,
+  consent,
 }: {
   attrs: AttrItem[];
   initialState: DashboardView;
@@ -37,6 +39,8 @@ export function Dashboard({
   live: boolean;
   /** A real audit to follow before showing the findings. */
   runId?: string;
+  /** Where the user's consent stands; absent in the demo. */
+  consent?: ConsentCheck;
 }) {
   const { lens } = useLens();
   const [view, setView] = useState<DashboardView>(initialState);
@@ -58,7 +62,7 @@ export function Dashboard({
         <main id="main-content" tabIndex={-1} className="content">
           <PageHead showCalib={false} sub="Running the attack on your own footprint." />
           <div className="run-progress-wrap">
-            <LiveAudit runId={runId} />
+            <LiveAudit runId={runId} consent={consent} />
           </div>
         </main>
       </div>

@@ -47,6 +47,24 @@ describe("grantConsents (server action)", () => {
     });
   });
 
+  it("an Art. 9 consent to an earlier text is not reported as given", async () => {
+    server.use(
+      http.post(`${BASE}/v1/account/consents`, () =>
+        HttpResponse.json({
+          ...accountAfterGrant,
+          consents: {
+            ...accountAfterGrant.consents,
+            art9_inference: { granted: true, policy_version: "2025-01-01", granted_at: null },
+          },
+        }),
+      ),
+    );
+    await expect(grantConsents({ policyVersion: VERSION, art9: false })).resolves.toMatchObject({
+      ok: true,
+      art9Granted: false,
+    });
+  });
+
   it("grants self_audit then art9_inference when the optional box was checked", async () => {
     const purposes: string[] = [];
     server.use(

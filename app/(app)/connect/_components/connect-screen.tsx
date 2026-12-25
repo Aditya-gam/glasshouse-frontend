@@ -11,12 +11,14 @@ import { EmptyState } from "@/components/states/empty-state";
 import { ErrorState } from "@/components/states/error-state";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
+import type { ConsentCheck } from "@/lib/consent/standing";
 import type { ImportHistoryPage } from "@/lib/dal/imports";
 import { extractAnyExport } from "@/lib/extract/detect";
 import type { ExportPlatform } from "@/lib/extract/extract";
 import { zipMembers } from "@/lib/extract/zip";
 import { ALL_SOURCES, OAUTH_SOURCES, UPLOAD_SOURCES, type Source } from "@/lib/fixtures/sources";
 
+import { ConsentChanged, useOutdatedConsent } from "../../_components/consent-changed";
 import { startAuditAction } from "../../dashboard/actions";
 import { importSummaryAction, ingestionStatusAction } from "../actions";
 import { ConnectError } from "./connect-error";
@@ -48,6 +50,8 @@ type Upload =
   | { kind: "error"; title: string; message: string }
   /** The upload itself was not accepted (or we never heard back). */
   | { kind: "refused"; problem: UploadProblem }
+  /** Refused for an outdated consent, which has since been renewed: the file is still here. */
+  | { kind: "ready" }
   | { kind: "nothingKept"; dropped: number };
 
 const IMPORT_DURATION_MS = 2200;
@@ -96,6 +100,8 @@ interface ConnectScreenProps {
   retentionAvailable?: boolean;
   /** The newest imports; absent in the demo. */
   history?: ImportHistoryPage;
+  /** Where the user's consent stands; absent in the demo, which records none. */
+  consent?: ConsentCheck;
   /** Ingestion poll interval / cap; overridden only by tests. */
   ingestPollMs?: number;
   ingestMaxPolls?: number;
@@ -106,6 +112,7 @@ export function ConnectScreen({
   uploadAvailable = true,
   retentionAvailable = false,
   history,
+  consent,
   ingestPollMs = INGEST_POLL_MS,
   ingestMaxPolls = INGEST_POLL_MAX,
 }: ConnectScreenProps) {
@@ -115,7 +122,10 @@ export function ConnectScreen({
   const [upload, setUpload] = useState<Upload | null>(() => unfinishedImport(history));
   const [prepared, setPrepared] = useState<PreparedUpload | null>(null);
   const [auditKey] = useState(() => crypto.randomUUID());
-  const [auditError, setAuditError] = useState<"consent" | "error" | null>(null);
+  const [auditError, setAuditError] = useState<"consent" | "consent-outdated" | "error" | null>(
+    null,
+  );
+  const renewal = useOutdatedConsent(consent);
   const [startingAudit, startAudit] = useTransition();
   const [retention, setRetention] = useState<RetentionChoice>("retain");
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -220,7 +230,8 @@ export function ConnectScreen({
 
   const importedIds = new Set(sources.map((s) => s.id));
   const busy =
-    job !== null || (upload !== null && !["error", "refused", "nothingKept"].includes(upload.kind));
+    job !== null ||
+    (upload !== null && !["error", "refused", "ready", "nothingKept"].includes(upload.kind));
 
   /** The M5.5 fixture simulation — kept for sources that have no backend yet (OAuth
    *  is M6; Takeout/photos are M4). Every completion says it stored nothing. */
@@ -317,15 +328,21 @@ export function ConnectScreen({
     }
     if (seq !== uploadSeq.current) return; // cancelled while uploading
 
+    const body = (await response.json().catch(() => null)) as {
+      run_id?: string;
+      type?: string;
+    } | null;
+    if (seq !== uploadSeq.current) return;
     if (response.status !== 202) {
-      setUpload({
-        kind: "refused",
-        problem: uploadProblem(response.status, response.headers.get("Retry-After")),
-      });
+      const problem = uploadProblem(
+        response.status,
+        response.headers.get("Retry-After"),
+        body?.type,
+      );
+      if (problem.remedy === "renew-consent") renewal.report();
+      setUpload({ kind: "refused", problem });
       return;
     }
-    const body = (await response.json().catch(() => null)) as { run_id?: string } | null;
-    if (seq !== uploadSeq.current) return;
     if (body?.run_id) {
       setUpload({ kind: "ingesting", platform, runId: body.run_id, polls: 0 });
     } else {
@@ -344,6 +361,14 @@ export function ConnectScreen({
     if (prepared) void send(prepared, ++uploadSeq.current);
   }
 
+  function consentAgreed() {
+    renewal.agreed();
+    setAuditError(null);
+    setUpload((u) =>
+      u?.kind === "refused" && u.problem.remedy === "renew-consent" ? { kind: "ready" } : u,
+    );
+  }
+
   function runAudit() {
     if (!live) {
       router.push("/dashboard?state=loading");
@@ -354,14 +379,34 @@ export function ConnectScreen({
         ok: false as const,
         code: "error" as const,
       }));
-      if (result.ok) router.push(`/dashboard?run=${result.runId}`);
-      else setAuditError(result.code);
+      if (result.ok) {
+        router.push(`/dashboard?run=${result.runId}`);
+        return;
+      }
+      if (result.code === "consent-outdated") renewal.report();
+      setAuditError(result.code);
     });
   }
 
   // The account connectors, Takeout and photos exist only as demo simulations so far.
   const canUpload = !live || uploadAvailable;
-  const uploadDisabled = busy || !canUpload;
+  const uploadDisabled = busy || !canUpload || renewal.outdated;
+  // One notice: beside what was refused, else at the top before anything is tried.
+  const uploadNeedsConsent =
+    upload?.kind === "refused" && upload.problem.remedy === "renew-consent";
+  const auditNeedsConsent = auditError === "consent-outdated" && !uploadNeedsConsent;
+  const consentNotice = (refused?: string) =>
+    consent && (
+      <ConsentChanged
+        id="consent-changed"
+        consent={consent}
+        refused={refused}
+        onAgreed={consentAgreed}
+      />
+    );
+  let uploadNote: string | undefined;
+  if (!canUpload) uploadNote = "upload-unavailable";
+  else if (renewal.outdated) uploadNote = "consent-changed";
 
   function openFilePicker() {
     if (!uploadDisabled) fileInputRef.current?.click();
@@ -410,6 +455,8 @@ export function ConnectScreen({
           </div>
         </div>
 
+        {renewal.outdated && !uploadNeedsConsent && !auditNeedsConsent && consentNotice()}
+
         <p className="connect-section-label">Connect a read-only account</p>
         <div className="src-grid">
           {OAUTH_SOURCES.map((src) => (
@@ -455,7 +502,7 @@ export function ConnectScreen({
           role="button"
           tabIndex={0}
           aria-disabled={uploadDisabled}
-          aria-describedby={canUpload ? undefined : "upload-unavailable"}
+          aria-describedby={uploadNote}
           data-disabled={uploadDisabled || undefined}
           onClick={openFilePicker}
           onKeyDown={(e) => {
@@ -508,7 +555,25 @@ export function ConnectScreen({
             />
           </div>
         )}
-        {upload?.kind === "refused" && (
+        {uploadNeedsConsent && consentNotice("Nothing was imported.")}
+        {upload?.kind === "ready" && (
+          <div className="mt-6">
+            {/* EmptyState's title is an h3; keep the heading order h1 → h2 → h3. */}
+            <h2 className="sr-only">Upload</h2>
+            <EmptyState
+              icon="upload"
+              title="Your export has not been uploaded yet"
+              message="Your consent is recorded. The export you chose is still selected."
+            />
+            <div className="run-row">
+              <Button onClick={resend}>Upload the export</Button>
+              <Button variant="secondary" onClick={() => setUpload(null)}>
+                Cancel
+              </Button>
+            </div>
+          </div>
+        )}
+        {upload?.kind === "refused" && !uploadNeedsConsent && (
           <div className="mt-6">
             {/* ErrorState's title is an h3; keep the heading order h1 → h2 → h3. */}
             <h2 className="sr-only">Upload problem</h2>
@@ -720,7 +785,8 @@ export function ConnectScreen({
               </>
             )}
 
-            {auditError && (
+            {auditNeedsConsent && consentNotice("Nothing was started.")}
+            {auditError && auditError !== "consent-outdated" && (
               <p className="unavailable" role="alert">
                 {auditError === "consent" ? (
                   <>
@@ -733,7 +799,7 @@ export function ConnectScreen({
               </p>
             )}
             <div className="run-row">
-              <Button onClick={runAudit} disabled={startingAudit}>
+              <Button onClick={runAudit} disabled={startingAudit || renewal.outdated}>
                 {startingAudit ? "Starting…" : "Run my audit"} <Icon name="arrow-right" size={15} />
               </Button>
               <span className="run-note">

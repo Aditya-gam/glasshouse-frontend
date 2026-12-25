@@ -38,7 +38,9 @@ export async function getConsentContext(): Promise<ConsentContext> {
 /**
  * The F1 route gate: app screens refuse to load without `self_audit` consent, checked
  * server-side here in the data layer (never in middleware/proxy). FAIL CLOSED: only a valid
- * account with `self_audit` granted passes. No grant leads to the consent step; an account
+ * account with `self_audit` granted passes. A consent to an earlier text passes too: existing
+ * results stay readable, and the screens that start something check the version
+ * (`checkConsent`), as the backend does. No grant leads to the consent step; an account
  * that cannot be read (any error, or a body that fails the Zod boundary) throws, so the
  * screen does not load either. Demo mode has no account and no user data to protect.
  *

@@ -9,8 +9,9 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import type { ConsentPolicy } from "@/lib/consent/policy";
 
+import { UNCHECKED, type ConsentKey } from "../../_components/consent-points";
 import { grantConsents } from "../actions";
-import { Consent, type ConsentKey } from "./consent";
+import { Consent } from "./consent";
 import { ConnectStep, type RecordedConsent } from "./connect-step";
 import { Welcome } from "./welcome";
 
@@ -21,8 +22,6 @@ const STEPS = [
   { key: "consent", label: "Consent" },
   { key: "connect", label: "Connect" },
 ] as const;
-
-const UNCHECKED: Record<ConsentKey, boolean> = { purpose: false, art9: false, noFalse: false };
 
 interface OnboardingWizardProps {
   /** The backend's current consent-text version — echoed back with the grant (WC.1). */

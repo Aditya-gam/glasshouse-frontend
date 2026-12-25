@@ -1,11 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 
 import { ErrorState } from "@/components/states/error-state";
 import { RunProgress } from "@/components/states/run-progress";
+import { buttonVariants } from "@/components/ui/button";
+import type { ConsentCheck } from "@/lib/consent/standing";
 
+import { ConsentChanged, useOutdatedConsent } from "../../_components/consent-changed";
 import { auditStatusAction, startAuditAction } from "../actions";
 
 const POLL_MS = 2500;
@@ -15,12 +19,24 @@ const MAX_POLLS = 240; // ~10 minutes; the run itself is not limited by this pag
  * Follows a real audit run until it ends, then shows the user's findings. The backend reports
  * only queued and running, so those are the only stages shown.
  */
-export function LiveAudit({ runId, pollMs = POLL_MS }: { runId: string; pollMs?: number }) {
+export function LiveAudit({
+  runId,
+  consent,
+  pollMs = POLL_MS,
+}: {
+  runId: string;
+  /** Running the audit again is new processing, so it needs a current consent. */
+  consent?: ConsentCheck;
+  pollMs?: number;
+}) {
   const router = useRouter();
   const [status, setStatus] = useState("queued");
   const [polls, setPolls] = useState(0);
   const [retryKey] = useState(() => crypto.randomUUID());
-  const [startFailed, setStartFailed] = useState(false);
+  const [startFailed, setStartFailed] = useState<"consent" | "consent-outdated" | "error" | null>(
+    null,
+  );
+  const renewal = useOutdatedConsent(consent);
   const [starting, startTransition] = useTransition();
 
   const ended = status === "failed" || status === "canceled";
@@ -45,20 +61,45 @@ export function LiveAudit({ runId, pollMs = POLL_MS }: { runId: string; pollMs?:
     const retry = () =>
       startTransition(async () => {
         const result = await startAuditAction({ key: retryKey }).catch(() => null);
-        if (result?.ok) router.replace(`/dashboard?run=${result.runId}`);
-        else setStartFailed(true);
-      });
-    return (
-      <ErrorState
-        title={status === "canceled" ? "The audit was canceled" : "The audit did not finish"}
-        message={
-          startFailed
-            ? "We could not start it again. Try again later."
-            : "There are no new findings. Your imported data is unchanged."
+        if (result?.ok) {
+          router.replace(`/dashboard?run=${result.runId}`);
+          return;
         }
-        onRetry={starting ? undefined : retry}
-        retryLabel="Run the audit again"
-      />
+        if (result?.code === "consent-outdated") renewal.report();
+        setStartFailed(result?.code ?? "error");
+      });
+    let message = "There are no new findings. Your imported data is unchanged.";
+    if (startFailed === "error") message = "We could not start it again. Try again later.";
+    if (startFailed === "consent") {
+      message = "The audit needs the self-audit consent. Nothing was started.";
+    }
+    const canRetry = !starting && !renewal.outdated && startFailed !== "consent";
+    return (
+      <>
+        <ErrorState
+          title={status === "canceled" ? "The audit was canceled" : "The audit did not finish"}
+          message={message}
+          onRetry={canRetry ? retry : undefined}
+          retryLabel="Run the audit again"
+        />
+        {startFailed === "consent" && (
+          <div className="state-actions">
+            <Link href="/onboarding" className={buttonVariants()}>
+              Review consent
+            </Link>
+          </div>
+        )}
+        {renewal.outdated && consent && (
+          <ConsentChanged
+            consent={consent}
+            refused={startFailed === "consent-outdated" ? "Nothing was started." : undefined}
+            onAgreed={() => {
+              renewal.agreed();
+              setStartFailed(null);
+            }}
+          />
+        )}
+      </>
     );
   }
   if (!waiting && status !== "succeeded") {

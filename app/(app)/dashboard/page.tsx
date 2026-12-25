@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { checkConsent } from "@/lib/consent/standing";
 import { findActiveAudit } from "@/lib/dal/runs";
 import { getAttributes } from "@/lib/data/attributes";
 import { requireSelfAuditConsent } from "@/lib/data/consent";
@@ -24,7 +25,7 @@ export default async function DashboardPage({
 }: {
   searchParams: Promise<{ state?: string; run?: string }>;
 }) {
-  await requireSelfAuditConsent();
+  const account = await requireSelfAuditConsent();
   const { state, run } = await searchParams;
   const { attrs, live } = await getAttributes();
   // The audit that was just started, or a first one still running when the user comes back: with no
@@ -40,6 +41,7 @@ export default async function DashboardPage({
       attrs={attrs}
       initialState={live ? liveView(attrs) : normalizeState(state)}
       live={live}
+      consent={account ? checkConsent(account) : undefined}
     />
   );
 }
