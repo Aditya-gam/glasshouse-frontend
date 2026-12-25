@@ -178,10 +178,8 @@ export function AttributionView({
                     <ContentDiscarded headingLevel={3}>
                       <p>
                         Glasshouse deleted its copy of your posts under your data retention setting,
-                        so there is no text to quote here.{" "}
-                        {explanationsWithheld
-                          ? "The finding and its reliability were kept."
-                          : "The finding, its reliability and the reasons behind it were kept."}
+                        so there is no text to quote here. The finding and its reliability were
+                        kept.
                       </p>
                       <p>This removed our copy only. It did not change what you have published.</p>
                     </ContentDiscarded>
