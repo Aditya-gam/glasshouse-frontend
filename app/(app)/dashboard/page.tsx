@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { checkConsent } from "@/lib/consent/standing";
@@ -31,8 +32,13 @@ export default async function DashboardPage({
   // The audit that was just started, or a first one still running when the user comes back: with no
   // findings yet, the page would otherwise say that nothing was analyzed. The backend answers only
   // for the caller's own runs.
-  let runId = live ? z.uuid().safeParse(run).data : undefined;
-  if (live && !runId && attrs.length === 0) runId = await findActiveAudit();
+  const runId = live ? z.uuid().safeParse(run).data : undefined;
+  if (live && !runId && attrs.length === 0) {
+    const active = await findActiveAudit();
+    // The address names it from here on: once it has ended it is no longer active, and a refresh
+    // (after agreeing to a new consent text, say) would drop it.
+    if (active) redirect(`/dashboard?run=${active}`);
+  }
   // ?state= is the demo/E2E harness; live data decides its own state.
   return (
     <Dashboard

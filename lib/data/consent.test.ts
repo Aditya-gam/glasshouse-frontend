@@ -82,6 +82,23 @@ describe("a signed-in user who agreed to an earlier text", () => {
   });
 });
 
+describe("a first audit still running when the user comes back", () => {
+  it("is put in the address, so a refresh after it ends still shows it", async () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    server.use(
+      http.get(`${BASE}/v1/account`, () => HttpResponse.json(account(true))),
+      http.get(`${BASE}/v1/inferences`, () => HttpResponse.json([])),
+      http.get(`${BASE}/v1/runs`, () =>
+        HttpResponse.json({ items: [{ id, type: "attack", status: "running" }] }),
+      ),
+    );
+    const { default: DashboardPage } = await import("@/app/(app)/dashboard/page");
+    await expect(DashboardPage({ searchParams: Promise.resolve({}) })).rejects.toThrow(
+      `NEXT_REDIRECT:/dashboard?run=${id}`,
+    );
+  });
+});
+
 describe("a signed-in user without self_audit consent", () => {
   it("can open Account, and is still refused by the dashboard", async () => {
     server.use(http.get(`${BASE}/v1/account`, () => HttpResponse.json(account(false))));
