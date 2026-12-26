@@ -31,7 +31,8 @@ export async function startAuditAction(input: unknown): Promise<StartAuditResult
 }
 
 export type AuditStatusResult =
-  | { ok: true; status: string }
+  /** `error`: the backend's code for why a run failed, when there is one to tell the user. */
+  | { ok: true; status: string; error?: string | null }
   /** `terminal`: the run can never be read (gone / not the caller's), so stop asking. */
   | { ok: false; terminal: boolean };
 
@@ -39,8 +40,8 @@ export async function auditStatusAction(input: unknown): Promise<AuditStatusResu
   const parsed = z.object({ runId: z.uuid() }).safeParse(input);
   if (!parsed.success) return { ok: false, terminal: true };
   try {
-    const { status } = await readRun(parsed.data.runId);
-    return { ok: true, status };
+    const { status, error } = await readRun(parsed.data.runId);
+    return { ok: true, status, error };
   } catch (error) {
     const terminal = error instanceof BackendError && [401, 403, 404].includes(error.status);
     return { ok: false, terminal };

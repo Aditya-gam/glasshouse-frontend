@@ -390,8 +390,9 @@ export const runEventsV1RunsRunIdEventsGet = <ThrowOnError extends boolean = fal
 /**
  * Cancel Run
  *
- * Request cancellation. A queued/running run is marked `canceled` (the worker won't start, or
- * won't finish, a canceled run); a terminal run is unchanged. 404 if absent or RLS-hidden.
+ * Cancel a queued or running run. A running one sends nothing more to a model and saves no
+ * results; at most the model call in progress finishes. A terminal run is unchanged. 404 if absent
+ * or RLS-hidden.
  *
  * The transition is status-guarded, so it never overwrites a run that finished concurrently —
  * the re-read returns the run's true current status.
