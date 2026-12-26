@@ -135,7 +135,8 @@ function OutdatedConsent({
     <div className="row-outdated">
       <p>
         {children}
-        {!onRenew && " The new text is not in this version of the app. Update the app to read it."}
+        {!onRenew &&
+          " The new text is not in this version of the app. Reload the page to check for it."}
       </p>
       {onRenew && (
         <Button size="sm" variant="secondary" onClick={onRenew}>
@@ -696,8 +697,9 @@ export function AccountScreen({
                 <li>
                   <Icon name="key" size={16} />
                   <span>
-                    <b>Crypto-shred.</b> We destroy your encryption key, so your encrypted posts can
-                    no longer be read. Database backups can hold your data for up to 7 more days.
+                    <b>Crypto-shred.</b> We destroy your encryption key. Database backups can hold
+                    the key and your encrypted posts for up to 7 more days. After that, your posts
+                    can no longer be read.
                   </span>
                 </li>
                 <li>
@@ -726,8 +728,8 @@ export function AccountScreen({
                 <div className="danger-caveat" role="alert">
                   <Icon name="shield-alert" size={16} />
                   <span>
-                    <b>Your data is deleted, but your sign-in is not.</b> Everything we held about
-                    you is gone. Removing the sign-in did not go through.{" "}
+                    <b>Your data is deleted, but your sign-in is not.</b> Removing the sign-in did
+                    not go through.{" "}
                     <button
                       type="button"
                       className="link-btn"
@@ -937,8 +939,9 @@ export function AccountScreen({
               color: "var(--muted-foreground)",
             }}
           >
-            We&rsquo;ll crypto-shred your key and cascade-delete everything we hold, then remove
-            your sign-in and sign you out. We can&rsquo;t recall copies others already made.
+            We delete your data and your encryption key, then remove your sign-in and sign you out.
+            Database backups can hold your data for up to 7 more days. We can&rsquo;t recall copies
+            others already made.
           </p>
           <div className="del-confirm">
             <label className="del-confirm-t" htmlFor="delete-phrase">

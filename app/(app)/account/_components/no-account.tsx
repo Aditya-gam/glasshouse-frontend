@@ -18,8 +18,8 @@ export function NoAccount() {
   return (
     <ErrorState
       icon="user"
-      title="We hold no data for this sign-in"
-      description="If you deleted your account, your data is gone and only the sign-in is left: remove it to finish. If you have just signed up, your account is still being set up: reload this page."
+      title="There is no account for this sign-in"
+      description="If you deleted your account, your data is deleted and only the sign-in is left: remove it to finish. If you have just signed up, your account is still being set up: reload this page."
     >
       <Button
         disabled={pending}
