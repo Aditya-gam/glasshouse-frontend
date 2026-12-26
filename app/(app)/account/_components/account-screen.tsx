@@ -696,8 +696,8 @@ export function AccountScreen({
                 <li>
                   <Icon name="key" size={16} />
                   <span>
-                    <b>Crypto-shred.</b> We destroy your encryption key, so your encrypted data
-                    becomes permanently unreadable — even to us.
+                    <b>Crypto-shred.</b> We destroy your encryption key, so your encrypted posts can
+                    no longer be read. Database backups can hold your data for up to 7 more days.
                   </span>
                 </li>
                 <li>
