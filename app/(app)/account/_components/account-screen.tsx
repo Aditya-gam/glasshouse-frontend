@@ -854,8 +854,8 @@ export function AccountScreen({
             }}
           >
             {dialog === "revoke-art9_inference"
-              ? "We'll stop processing data that may reveal special categories (like birthplace), and existing special-category findings are sealed from view. Revoking does not delete data — deletion is the separate step below."
-              : "This stops all processing immediately. Your audit pauses and we won't run further inference until you grant it again. Revoking does not delete data — deletion is the separate step below."}
+              ? "We hide your birthplace finding and the written explanations of all findings. New audits do not save them. An audit that is still running stops, and none of its results are saved. Revoking does not delete data — deletion is the separate step below."
+              : "This stops new audits and uploads. An audit that is still running stops too, and its results are not saved. Revoking does not delete data — deletion is the separate step below."}
           </p>
           <DialogFooter>
             <Button variant="secondary" disabled={pending} onClick={() => setDialog(null)}>

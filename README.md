@@ -142,6 +142,7 @@ all of these hold. Until then, deploy with `DEMO_MODE=1`.
 - The backend's `current_policy_version` is `2026-12-22`.
 - Every model call goes to Claude at Anthropic, under its standard 30-day retention.
 - Imported content is deleted after 180 days (W4), and `DELETED_LOGIN_DAYS` is at most 30.
+- The backend stops a running audit when its consent is withdrawn (`app/services/live_run.py`).
 - Database backups, off-provider copies included, are kept for at most 7 days.
 - `GEONAMES_USERNAME` is unset: GeoNames would be a recipient the text does not name.
 

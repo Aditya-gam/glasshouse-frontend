@@ -125,7 +125,7 @@ describe("AccountScreen (live)", () => {
 
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.getByText(/Revoking does not delete data/)).toBeInTheDocument();
-    expect(screen.getByText(/sealed from view/)).toBeInTheDocument();
+    expect(screen.getByText(/We hide your birthplace finding/)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Revoke" }));
     await waitFor(() =>

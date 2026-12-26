@@ -93,6 +93,9 @@ const POLICY_2026_10_12: ConsentPolicy = {
  * Approved by Aditya on 2026-12-23. Names Anthropic, says what stays after a deletion, and what is
  * not saved without special-category consent. Every sentence states what the backend does, so a
  * change there (recipients, 180 days, 30 days, backups) needs a new version here first.
+ *
+ * `withdraw` was reworded in place on 2026-12-25, with Aditya's approval: no user had been shown
+ * this version yet. Once anyone has, the rule at the top of this file applies.
  */
 const POLICY_2026_12_22: ConsentPolicy = {
   kv: {
@@ -110,7 +113,8 @@ const POLICY_2026_12_22: ConsentPolicy = {
       "180 days after you import them. Importing a post again restarts the 180 days. Findings are " +
       "kept until you delete your account.",
     withdraw:
-      "Anytime, in Account. This stops new audits and uploads. It does not delete anything.",
+      "Anytime, in Account. This stops new audits and uploads. An audit that is still running " +
+      "stops too, and its results are not saved. Withdrawing does not delete anything.",
     deletion:
       "We delete your data and your encryption key. We still keep a coded record of the deleted " +
       "login for 30 days, so that a late message cannot recreate the account. We also keep log " +
