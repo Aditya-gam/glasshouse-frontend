@@ -75,6 +75,15 @@ describe("AttributionView", () => {
     expect(screen.getByText(`${LOCATION.reliability}%`)).toBeInTheDocument();
   });
 
+  it("uncalibrated: shows the finding and says its reliability was not measured", () => {
+    const finding = { ...LOCATION, reliability: undefined, lo: undefined, hi: undefined };
+    render(<AttributionView {...props} finding={finding} initialState="loaded" />);
+    expect(screen.getByText("Reliability not measured")).toBeInTheDocument();
+    expect(screen.queryByText("Calibrated reliability")).not.toBeInTheDocument();
+    expect(screen.getByText(EVIDENCE[0].rationale)).toBeInTheDocument();
+    expect(screen.getByText("Is this right?")).toBeInTheDocument();
+  });
+
   it("discarded: says our copy was deleted and keeps the finding, with no quoted text", () => {
     render(
       <AttributionView

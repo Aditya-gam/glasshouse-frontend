@@ -178,8 +178,8 @@ export function AttributionView({
                     <ContentDiscarded headingLevel={3}>
                       <p>
                         Glasshouse deleted its copy of your posts under your data retention setting,
-                        so there is no text to quote here. The finding and its reliability were
-                        kept.
+                        so there is no text to quote here. The finding
+                        {finding.reliability != null ? " and its reliability were" : " was"} kept.
                       </p>
                       <p>This removed our copy only. It did not change what you have published.</p>
                     </ContentDiscarded>
@@ -216,17 +216,26 @@ export function AttributionView({
                 </div>
                 <p className="sum-why">{why[lens]}</p>
 
-                <div className="sum-rel">
-                  <div className="sum-rel-top">
-                    <span className="sum-rel-label">Calibrated reliability</span>
-                    <span className="sum-rel-pct">{finding.reliability}%</span>
+                {finding.reliability != null && finding.lo != null && finding.hi != null ? (
+                  <div className="sum-rel">
+                    <div className="sum-rel-top">
+                      <span className="sum-rel-label">Calibrated reliability</span>
+                      <span className="sum-rel-pct">{finding.reliability}%</span>
+                    </div>
+                    <ReliabilityBar point={finding.reliability} lo={finding.lo} hi={finding.hi} />
+                    <div className="sum-range">
+                      calibrated range {finding.lo}–{finding.hi}% · not the model&rsquo;s raw
+                      confidence
+                    </div>
                   </div>
-                  <ReliabilityBar point={finding.reliability} lo={finding.lo} hi={finding.hi} />
-                  <div className="sum-range">
-                    calibrated range {finding.lo}–{finding.hi}% · not the model&rsquo;s raw
-                    confidence
+                ) : (
+                  <div className="sum-rel">
+                    <div className="sum-rel-label">Reliability not measured</div>
+                    <div className="sum-range">
+                      We have not yet tested how often guesses like this one are right.
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {!masked && explanationsWithheld && (
                   <div className="sum-reasoning">

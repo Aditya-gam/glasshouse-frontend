@@ -42,7 +42,8 @@ const FIXTURES: Attribution = {
  * the code → the latest inference id) then `GET /v1/inferences/{id}` (BE #55), behind the
  * accessor so `AttributionView` stays unchanged.
  *
- * Honest states, in order: no inference / abstained / uncalibrated → "empty" (never a guess);
+ * Honest states, in order: no inference / abstained → "empty" (never a guess); uncalibrated → the
+ * finding without a reliability figure;
  * Art. 9 without consent → served masked; source text deleted → `contentDiscarded`. Both are
  * real states, not errors.
  *

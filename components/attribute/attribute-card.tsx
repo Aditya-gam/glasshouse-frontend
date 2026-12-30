@@ -63,7 +63,7 @@ export function AttributeCard({ attr, level, detailHref, onFix }: AttributeCardP
           </span>
         )}
       </div>
-      {attr.reliability != null && attr.lo != null && attr.hi != null && (
+      {attr.reliability != null && attr.lo != null && attr.hi != null ? (
         <div className="rel">
           <div className="rel-top">
             <span className="rel-label">Calibrated reliability</span>
@@ -73,6 +73,10 @@ export function AttributeCard({ attr, level, detailHref, onFix }: AttributeCardP
           <div className="rel-range">
             calibrated range {attr.lo}–{attr.hi}%
           </div>
+        </div>
+      ) : (
+        <div className="rel">
+          <div className="rel-label">Reliability not measured</div>
         </div>
       )}
     </>

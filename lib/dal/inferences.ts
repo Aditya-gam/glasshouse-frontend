@@ -114,19 +114,21 @@ function toEvidenceItem(item: EvidenceRead): EvidenceItem {
   };
 }
 
-function toFinding(
-  read: AttributeFindingRead,
-  reliability: NonNullable<typeof read.reliability>,
-): LocationFinding {
+function toFinding(read: AttributeFindingRead): LocationFinding {
+  const { reliability } = read;
   return {
     code: read.code,
     label: read.label,
     value: read.value,
     precision: read.precision ?? null,
     neighborhood: read.neighborhood ?? null,
-    reliability: Math.round(reliability.point * 100),
-    lo: Math.round(reliability.lo * 100),
-    hi: Math.round(reliability.hi * 100),
+    ...(reliability
+      ? {
+          reliability: Math.round(reliability.point * 100),
+          lo: Math.round(reliability.lo * 100),
+          hi: Math.round(reliability.hi * 100),
+        }
+      : {}),
     sev: read.severity,
     reasoning: read.reasoning,
     candidates: read.candidates,
@@ -139,8 +141,8 @@ function toFinding(
 /**
  * One inference's attribution detail — `GET /v1/inferences/{id}` (live at BE #55).
  * Returns null when the inference is absent/not the caller's (the backend 404s — RLS-scoped,
- * no IDOR signal) or when it carries no calibrated reliability yet (transitional fail-closed:
- * we never render an uncalibrated number as if calibrated).
+ * no IDOR signal). A finding without calibrated reliability is returned without the figures: the
+ * user must see what was inferred, and the backend never sends a raw number to mistake for one.
  */
 export async function getAttributionDetail(inferenceId: string): Promise<AttributionDetail | null> {
   const { token, devUserId } = await backendAuth();
@@ -155,10 +157,9 @@ export async function getAttributionDetail(inferenceId: string): Promise<Attribu
     throw backendError;
   }
   const read = zGetInferenceV1InferencesInferenceIdGetResponse.parse(data); // wire boundary
-  if (read.reliability == null) return null;
   const textItems = read.evidence_items.filter((item) => item.type === "text");
   return {
-    finding: toFinding(read, read.reliability),
+    finding: toFinding(read),
     evidence: read.evidence_items.map(toEvidenceItem),
     masked: read.art9 === true && read.value === null,
     contentDiscarded: textItems.length > 0 && textItems.every(isDiscarded),

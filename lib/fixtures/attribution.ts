@@ -10,9 +10,10 @@ export interface LocationFinding {
   value: string | null;
   precision: string | null;
   neighborhood: string | null;
-  reliability: number;
-  lo: number;
-  hi: number;
+  /** Calibrated, in %. All three are absent until the benchmark covers this kind of guess. */
+  reliability?: number;
+  lo?: number;
+  hi?: number;
   sev: { atrisk: SeverityLevel; jobseeker: SeverityLevel };
   reasoning: string;
   candidates: {

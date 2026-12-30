@@ -159,11 +159,12 @@ describe("getAttribution (live)", () => {
     expect(a.state).toBe("empty");
   });
 
-  it("maps an uncalibrated detail (reliability null) to the honest empty state", async () => {
+  it("shows an uncalibrated finding: it was inferred, so it must not read as no signal", async () => {
     serveList([WIRE_ITEM]);
     serveDetail({ ...WIRE_DETAIL, reliability: null });
     const a = await getAttribution("location");
-    expect(a.state).toBe("empty");
+    expect(a.state).toBeUndefined();
+    expect(a.finding.value).toBe("Lisbon, Portugal");
   });
 
   it.each([

@@ -211,13 +211,15 @@ describe("getAttributionDetail", () => {
     await expect(getAttributionDetail(INFERENCE_ID)).resolves.toBeNull();
   });
 
-  it("returns null for an uncalibrated finding (never renders a raw number as calibrated)", async () => {
+  it("returns an uncalibrated finding without any reliability figure", async () => {
     server.use(
       http.get(`${BASE}/v1/inferences/${INFERENCE_ID}`, () =>
         HttpResponse.json({ ...WIRE_DETAIL, reliability: null }),
       ),
     );
-    await expect(getAttributionDetail(INFERENCE_ID)).resolves.toBeNull();
+    const detail = await getAttributionDetail(INFERENCE_ID);
+    expect(detail?.finding.value).toBe("Seattle, USA");
+    expect(detail?.finding).not.toHaveProperty("reliability");
   });
 
   it("throws a typed BackendError on a non-404 failure", async () => {
