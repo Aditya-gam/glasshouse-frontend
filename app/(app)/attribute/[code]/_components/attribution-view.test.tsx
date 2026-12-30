@@ -84,6 +84,13 @@ describe("AttributionView", () => {
     expect(screen.getByText("Is this right?")).toBeInTheDocument();
   });
 
+  it("shows no attack-side figures when the backend sent none", () => {
+    const evidence = EVIDENCE.map((item) => ({ ...item, proxy: undefined, citation: undefined }));
+    render(<AttributionView {...props} evidence={evidence} initialState="loaded" />);
+    expect(screen.queryByText(/cited 0%/)).not.toBeInTheDocument();
+    expect(screen.queryByText("attack-side signal")).not.toBeInTheDocument();
+  });
+
   it("discarded: says our copy was deleted and keeps the finding, with no quoted text", () => {
     render(
       <AttributionView

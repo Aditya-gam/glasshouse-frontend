@@ -84,12 +84,16 @@ export function EvidenceItem({
               <div className="ev-metric-cap">proven by ablation</div>
             </>
           ) : (
-            <>
-              <span className="ev-proxy">
-                proxy {((item.proxy ?? 0) / 100).toFixed(2)} · cited {item.citation ?? 0}%
-              </span>
-              <div className="ev-metric-cap">attack-side signal</div>
-            </>
+            // The backend does not measure these yet. Absent must not read as zero.
+            item.proxy != null &&
+            item.citation != null && (
+              <>
+                <span className="ev-proxy">
+                  proxy {(item.proxy / 100).toFixed(2)} · cited {item.citation}%
+                </span>
+                <div className="ev-metric-cap">attack-side signal</div>
+              </>
+            )
           )}
         </span>
       </div>
