@@ -71,6 +71,16 @@ pnpm dev           # http://localhost:3000
 Copy [`.env.example`](.env.example) to `.env.local` for Clerk auth + the backend URL. It sets
 `DEMO_MODE=1`, so screens show sample data and need no backend. Clear it to use a running API.
 
+To use the app with a local backend and without a Clerk account, create a local user there (`make
+local-user`, see "Try it on your own export" in the backend's README) and pass its id:
+
+```bash
+DEV_USER_ID=... pnpm dev:local
+```
+
+It needs no `.env.local`. The Clerk key in that script is made up, so sign-in, sign-out and deleting the
+account do not work, and Next.js reports failed requests to `clerk.invalid`.
+
 An interactive **API reference** (Scalar) is served at [`/docs`](https://glasshouse-frontend.vercel.app/docs),
 rendered from the vendored [`openapi/openapi.json`](openapi/openapi.json) — no backend needed.
 
@@ -79,6 +89,7 @@ rendered from the vendored [`openapi/openapi.json`](openapi/openapi.json) — no
 | Script                         | Purpose                                             |
 | ------------------------------ | --------------------------------------------------- |
 | `pnpm dev`                     | Dev server (Turbopack).                             |
+| `pnpm dev:local`               | Dev server on a local backend, without Clerk.       |
 | `pnpm build`                   | Production build.                                   |
 | `pnpm typecheck`               | `tsc --noEmit` (strict).                            |
 | `pnpm lint`                    | ESLint (flat config, `eslint-config-next`).         |

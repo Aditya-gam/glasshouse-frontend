@@ -139,7 +139,7 @@ test.describe.serial("first run", () => {
 
   step(
     "6. dashboard",
-    "Needs a finished audit and seeded calibration rows (without them a finding has no reliability and is shown as empty).",
+    "Needs a finished audit and seeded calibration rows (without them a finding shows no reliability).",
     async () => {
       await expect(page.getByText(/Wellington/).first()).toBeVisible({ timeout: RUN_TIMEOUT });
       await expect(page.getByText("Veterinary nurse").first()).toBeVisible();

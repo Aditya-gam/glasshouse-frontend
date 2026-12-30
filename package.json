@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "next dev",
+    "dev:local": "DEMO_MODE= NEXT_PUBLIC_API_BASE_URL=http://localhost:8000 NEXT_PUBLIC_CLERK_KEYLESS_DISABLED=1 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_live_Y2xlcmsuaW52YWxpZCQ= CLERK_SECRET_KEY=unused next dev",
     "build": "next build",
     "analyze": "ANALYZE=true next build",
     "size": "size-limit",

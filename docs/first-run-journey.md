@@ -59,21 +59,16 @@ users from time to time.
 2. **LiteLLM** on port 4000, started with `test/model-server/litellm.config.yaml` in place of the
    backend's `gateway/config.yaml`. The backend's compose service also starts Ollama, which this does
    not need.
-3. **Backend**: Postgres, Redis, object storage, the API on port 8000, and an arq worker. The worker is
-   not in the backend's `docker-compose.yml`, so it needs its own command:
-
-   ```bash
-   uv run arq app.workers.queue.WorkerSettings
-   ```
-
-   The worker downloads its models the first time it needs them, so its first run needs internet access.
+3. **Backend**: `docker compose up -d --build` in the backend repo starts Postgres, Redis, object
+   storage, the API on port 8000 and the worker. Then `make migrate`. The worker downloads its models
+   the first time it needs them, so its first run needs internet access.
 
    `LITELLM_BASE_URL` must be `http://localhost:4000`, and `ATTACK_N_RUNS` must stay at 3 to match the
    rows below.
 
-4. **Calibration rows.** The backend shows no reliability for a finding it cannot calibrate, and this
-   app then shows that finding as empty. A new database has no rows, so add these two to the test
-   database only. The numbers are placeholders, not measurements.
+4. **Calibration rows.** The backend sends no reliability for a finding it cannot calibrate, and this
+   app then says "Reliability not measured". The journey checks the figure, and a new database has no
+   rows, so add these two to the test database only. The numbers are placeholders, not measurements.
 
    ```sql
    INSERT INTO calibration
